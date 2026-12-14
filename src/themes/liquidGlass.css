@@ -1,0 +1,58 @@
+/* Liquid Glass — полупрозрачные панели с размытием фона, светлая кромка сверху. */
+html[data-wd-theme="liquidGlass"]:root {
+  --wd-accent: #7fb2ff;
+  --wd-accent-2: #c7a4ff;
+  --wd-on-accent: #07101f;
+  --wd-surface-0: rgba(14, 18, 30, .38);
+  --wd-surface-1: rgba(22, 28, 46, .42);
+  --wd-surface-2: rgba(26, 33, 54, .34);
+  --wd-surface-3: rgba(255, 255, 255, .10);
+  --wd-text: #eef3ff;
+  --wd-text-muted: #b2bdd6;
+  --wd-border: rgba(255, 255, 255, .16);
+  --wd-radius-sm: 10px;
+  --wd-radius-md: 16px;
+  --wd-radius-lg: 24px;
+  --wd-blur: 22px;
+}
+html[data-wd-theme="liquidGlass"] body,
+html[data-wd-theme="liquidGlass"] #app-mount {
+  background:
+    radial-gradient(1100px 700px at 12% 8%, rgba(94, 140, 255, .55), transparent 60%),
+    radial-gradient(900px 650px at 90% 20%, rgba(190, 120, 255, .45), transparent 60%),
+    radial-gradient(1000px 800px at 55% 105%, rgba(70, 210, 190, .38), transparent 60%),
+    #0a0e1a !important;
+}
+/* слои приложения, которые обычно непрозрачные */
+html[data-wd-theme="liquidGlass"] [class*="app_"],
+html[data-wd-theme="liquidGlass"] [class*="bg_"],
+html[data-wd-theme="liquidGlass"] [class*="base_"] { background: transparent !important; }
+
+html[data-wd-theme="liquidGlass"] [class*="sidebar_"],
+html[data-wd-theme="liquidGlass"] [class*="guilds_"],
+html[data-wd-theme="liquidGlass"] [class*="members_"],
+html[data-wd-theme="liquidGlass"] [class*="chatContent_"],
+html[data-wd-theme="liquidGlass"] [class*="title_"][class*="container_"],
+html[data-wd-theme="liquidGlass"] [class*="panels_"] {
+  backdrop-filter: blur(var(--wd-blur)) saturate(170%);
+  -webkit-backdrop-filter: blur(var(--wd-blur)) saturate(170%);
+  border-color: var(--wd-border);
+}
+html[data-wd-theme="liquidGlass"] [class*="channelTextArea_"],
+html[data-wd-theme="liquidGlass"] [class*="popout_"],
+html[data-wd-theme="liquidGlass"] [class*="menu_"],
+html[data-wd-theme="liquidGlass"] [class*="modal_"][role="dialog"] {
+  background: rgba(30, 38, 62, .52);
+  backdrop-filter: blur(calc(var(--wd-blur) + 8px)) saturate(190%);
+  -webkit-backdrop-filter: blur(calc(var(--wd-blur) + 8px)) saturate(190%);
+  border: 1px solid var(--wd-border);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 10px 40px rgba(0,0,0,.35);
+}
+html[data-wd-theme="liquidGlass"] [class*="modeSelected_"] {
+  background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.08)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+}
+html[data-wd-theme="liquidGlass"] [class*="lookFilled_"][class*="colorBrand_"] {
+  background: linear-gradient(180deg, rgba(160,200,255,.95), rgba(105,155,255,.9));
+  color: var(--wd-on-accent); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 4px 14px rgba(90,140,255,.35);
+}

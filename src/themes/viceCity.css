@@ -1,0 +1,50 @@
+/* Vice City — ночной Майами: фиолетовый асфальт, розовый неон, бирюзовый свет. */
+html[data-wd-theme="viceCity"]:root {
+  --wd-accent: #ff3c9e;
+  --wd-accent-2: #19e3ff;
+  --wd-on-accent: #17002b;
+  --wd-surface-0: #0d0420;
+  --wd-surface-1: #140733;
+  --wd-surface-2: #1a0a3e;
+  --wd-surface-3: #2a1260;
+  --wd-text: #f6e9ff;
+  --wd-text-muted: #b39ad6;
+  --wd-border: rgba(255, 60, 158, .35);
+  --wd-radius-sm: 3px;
+  --wd-radius-md: 6px;
+  --wd-radius-lg: 10px;
+}
+html[data-wd-theme="viceCity"] body {
+  background: linear-gradient(180deg, #0d0420 0%, #1a0a3e 70%, #3a0e55 100%) !important;
+}
+/* заголовок канала: неоновая нижняя линия */
+html[data-wd-theme="viceCity"] [class*="title_"][class*="container_"] {
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, var(--wd-accent), var(--wd-accent-2)) 1;
+  box-shadow: 0 6px 18px -10px var(--wd-accent);
+}
+html[data-wd-theme="viceCity"] [class*="channelTextArea_"] {
+  border: 1px solid var(--wd-border);
+  box-shadow: 0 0 0 1px transparent, 0 0 14px -6px var(--wd-accent);
+}
+html[data-wd-theme="viceCity"] [class*="channelTextArea_"]:focus-within {
+  border-color: var(--wd-accent-2); box-shadow: 0 0 16px -4px var(--wd-accent-2);
+}
+html[data-wd-theme="viceCity"] [class*="name_"][class*="selected"],
+html[data-wd-theme="viceCity"] [class*="modeSelected_"] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--wd-accent) 30%, transparent), transparent) !important;
+  box-shadow: inset 3px 0 0 var(--wd-accent);
+}
+html[data-wd-theme="viceCity"] [class*="lookFilled_"][class*="colorBrand_"] {
+  background: linear-gradient(90deg, var(--wd-accent), #ff7a45); color: var(--wd-on-accent);
+  box-shadow: 0 0 14px -2px var(--wd-accent); text-transform: none; font-weight: 700;
+}
+html[data-wd-theme="viceCity"] [class*="popout_"],
+html[data-wd-theme="viceCity"] [class*="menu_"],
+html[data-wd-theme="viceCity"] [class*="modal_"][role="dialog"] {
+  border: 1px solid var(--wd-border); box-shadow: 0 0 24px -8px var(--wd-accent), 0 10px 30px rgba(0,0,0,.5);
+}
+html[data-wd-theme="viceCity"] [class*="mention"] {
+  color: var(--wd-accent-2) !important; background: color-mix(in srgb, var(--wd-accent-2) 16%, transparent) !important;
+}
+html[data-wd-theme="viceCity"] a { color: var(--wd-accent-2); }

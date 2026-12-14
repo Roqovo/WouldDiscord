@@ -1,0 +1,56 @@
+{
+  "name": "would-discord",
+  "version": "0.1.0",
+  "description": "Standalone Discord client with built-in No-VPN bypass & MargyT-inspired mods (no admin panel)",
+  "main": "src/electron/main.mjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "start:launcher": "node src/launcher/app.mjs",
+    "launch": "node src/launcher/launcher.mjs --launch",
+    "check-network": "node src/launcher/launcher.mjs --dry-run",
+    "test:network": "node tests/network.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "xyz.would.discord",
+    "productName": "Would Discord",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.8.0"
+  }
+}

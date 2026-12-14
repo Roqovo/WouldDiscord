@@ -1,0 +1,38 @@
+/* Material 3 — тональные поверхности, крупные скругления, пилюльные кнопки. Акцент: сиреневый. */
+html[data-wd-theme="material3"]:root {
+  --wd-accent: #d0bcff;
+  --wd-accent-2: #efb8c8;
+  --wd-on-accent: #381e72;
+  --wd-surface-0: #141218;
+  --wd-surface-1: #1d1b20;
+  --wd-surface-2: #211f26;
+  --wd-surface-3: #2b2930;
+  --wd-text: #e6e0e9;
+  --wd-text-muted: #cac4d0;
+  --wd-border: #49454f;
+  --wd-radius-sm: 12px;
+  --wd-radius-md: 16px;
+  --wd-radius-lg: 28px;
+}
+html[data-wd-theme="material3"] [class*="lookFilled_"][class*="colorBrand_"] {
+  border-radius: 999px; background: var(--wd-accent); color: var(--wd-on-accent);
+}
+html[data-wd-theme="material3"] [class*="lookFilled_"][class*="colorBrand_"]:hover {
+  box-shadow: 0 1px 3px rgba(0,0,0,.4), 0 0 0 8px color-mix(in srgb, var(--wd-on-accent) 8%, transparent) inset;
+}
+html[data-wd-theme="material3"] [class*="lookFilled_"] { border-radius: 999px; }
+/* выбранный канал — «индикатор-пилюля» M3 */
+html[data-wd-theme="material3"] [class*="modeSelected_"] {
+  background: color-mix(in srgb, var(--wd-accent) 22%, transparent) !important;
+  border-radius: 999px !important;
+}
+html[data-wd-theme="material3"] [class*="channelTextArea_"] {
+  border-radius: 28px; box-shadow: inset 0 0 0 1px var(--wd-border);
+}
+html[data-wd-theme="material3"] [class*="popout_"],
+html[data-wd-theme="material3"] [class*="menu_"] {
+  background: var(--wd-surface-3); box-shadow: 0 8px 24px rgba(0,0,0,.45); border: 0;
+}
+html[data-wd-theme="material3"] [class*="chat_"] > [class*="content_"] [class*="messageListItem_"]:hover {
+  background: color-mix(in srgb, var(--wd-accent) 5%, transparent);
+}

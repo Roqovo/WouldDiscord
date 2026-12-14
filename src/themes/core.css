@@ -1,0 +1,93 @@
+/* Would Discord — core.css
+   Общая основа. Все темы инжектятся одновременно, поэтому каждая тема
+   привязана к html[data-wd-theme="<имя>"]. Тема задаёт только --wd-* переменные,
+   а core.css переносит их в переменные Discord и общие стили.
+   Имя темы ставит плагин profileStyle (или загрузчик: document.documentElement.dataset.wdTheme = "material3"). */
+
+:root { --wd-ease: cubic-bezier(.2, 0, 0, 1); --wd-dur: 160ms; }
+
+/* значения по умолчанию, если тема что-то не задала */
+html[data-wd-theme] {
+  --wd-accent: #5865f2;
+  --wd-accent-2: #eb459e;
+  --wd-on-accent: #ffffff;
+  --wd-surface-0: #1e1f22;
+  --wd-surface-1: #2b2d31;
+  --wd-surface-2: #313338;
+  --wd-surface-3: #383a40;
+  --wd-text: #dbdee1;
+  --wd-text-muted: #949ba4;
+  --wd-border: rgba(255, 255, 255, .08);
+  --wd-radius-sm: 6px;
+  --wd-radius-md: 10px;
+  --wd-radius-lg: 16px;
+  --wd-blur: 0px;
+}
+
+/* перенос в переменные Discord (старые и новые имена) */
+html[data-wd-theme] {
+  --background-primary: var(--wd-surface-2);
+  --background-secondary: var(--wd-surface-1);
+  --background-secondary-alt: var(--wd-surface-1);
+  --background-tertiary: var(--wd-surface-0);
+  --background-floating: var(--wd-surface-0);
+  --background-base-lowest: var(--wd-surface-0);
+  --background-base-lower: var(--wd-surface-0);
+  --background-base-low: var(--wd-surface-1);
+  --background-surface-high: var(--wd-surface-2);
+  --background-surface-higher: var(--wd-surface-3);
+  --background-surface-highest: var(--wd-surface-3);
+  --chat-background-default: var(--wd-surface-2);
+  --channeltextarea-background: var(--wd-surface-3);
+  --background-modifier-hover: color-mix(in srgb, var(--wd-text) 7%, transparent);
+  --background-modifier-selected: color-mix(in srgb, var(--wd-text) 13%, transparent);
+  --background-modifier-active: color-mix(in srgb, var(--wd-text) 10%, transparent);
+  --text-normal: var(--wd-text);
+  --header-primary: var(--wd-text);
+  --header-secondary: var(--wd-text-muted);
+  --text-muted: var(--wd-text-muted);
+  --interactive-normal: var(--wd-text-muted);
+  --interactive-hover: var(--wd-text);
+  --interactive-active: var(--wd-text);
+  --brand-500: var(--wd-accent);
+  --brand-560: color-mix(in srgb, var(--wd-accent) 88%, black);
+  --brand-600: color-mix(in srgb, var(--wd-accent) 80%, black);
+  --brand-experiment: var(--wd-accent);
+  --text-link: var(--wd-accent);
+  --focus-primary: var(--wd-accent);
+  --scrollbar-thin-thumb: color-mix(in srgb, var(--wd-text) 22%, transparent);
+  --scrollbar-thin-track: transparent;
+}
+
+html[data-wd-theme] ::selection {
+  background: color-mix(in srgb, var(--wd-accent) 45%, transparent);
+}
+
+/* единые скругления */
+html[data-wd-theme] [class*="channelTextArea_"] { border-radius: var(--wd-radius-md); }
+html[data-wd-theme] [class*="popout_"],
+html[data-wd-theme] [class*="menu_"],
+html[data-wd-theme] [class*="tooltip_"] { border-radius: var(--wd-radius-md); }
+html[data-wd-theme] [class*="modal_"][role="dialog"] { border-radius: var(--wd-radius-lg); overflow: hidden; }
+html[data-wd-theme] [class*="containerDefault_"] [class*="wrapper_"],
+html[data-wd-theme] [class*="channel_"] [class*="interactive_"] { border-radius: var(--wd-radius-sm); }
+
+/* плавные состояния */
+html[data-wd-theme] [class*="interactive_"],
+html[data-wd-theme] [class*="clickable_"],
+html[data-wd-theme] [class*="button_"] {
+  transition: background-color var(--wd-dur) var(--wd-ease), color var(--wd-dur) var(--wd-ease), box-shadow var(--wd-dur) var(--wd-ease);
+}
+
+/* тонкие скроллбары */
+html[data-wd-theme] ::-webkit-scrollbar { width: 10px; height: 10px; }
+html[data-wd-theme] ::-webkit-scrollbar-track { background: transparent; }
+html[data-wd-theme] ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--wd-text) 22%, transparent);
+  border-radius: 10px; border: 2px solid transparent; background-clip: padding-box;
+}
+html[data-wd-theme] ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--wd-text) 38%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-wd-theme] * { transition-duration: 0s !important; animation-duration: 0s !important; }
+}

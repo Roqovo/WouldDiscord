@@ -1,0 +1,41 @@
+{
+  "remoteUrl": "https://raw.githubusercontent.com/Roqovo/WouldDiscord/main/src/shared/badges.json",
+  "badges": [
+    {
+      "id": "dev",
+      "icon": "🛠️",
+      "title": "Разработчик",
+      "description": "Создатель Would Discord.",
+      "users": []
+    },
+    {
+      "id": "founder",
+      "icon": "👑",
+      "title": "Основатель",
+      "description": "С самого начала.",
+      "users": []
+    },
+    {
+      "id": "tester",
+      "icon": "🧪",
+      "title": "Тестировщик",
+      "description": "Нашёл баги до релиза.",
+      "users": []
+    },
+    {
+      "id": "night",
+      "icon": "🌙",
+      "title": "Ночная сова",
+      "description": "Онлайн, когда все спят.",
+      "users": []
+    },
+    {
+      "id": "veteran_2027",
+      "icon": "🏛️",
+      "title": "Старожил",
+      "description": "Скачал Would Discord до конца января 2027 года.",
+      "users": []
+    }
+  ],
+  "userStyles": {}
+}

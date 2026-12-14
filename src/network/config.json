@@ -1,0 +1,33 @@
+{
+  "discordChannel": "auto",
+  "bypassMode": "zapret",
+  "dohProvider": "cloudflare",
+  "byedpi": {
+    "host": "127.0.0.1",
+    "port": 1080,
+    "args": ["--ip", "127.0.0.1", "--port", "1080", "--disorder", "1", "--auto=torst", "--tlsrec", "1+s"]
+  },
+  "zapret": {
+    "tcpPorts": "443",
+    "udpPorts": "50000-50100",
+    "strategyArgs": [
+      "--wf-tcp=443",
+      "--wf-udp=50000-50100",
+      "--filter-tcp=443",
+      "--hostlist={DOMAINS_FILE}",
+      "--dpi-desync=fake,multisplit",
+      "--dpi-desync-split-seqovl=652",
+      "--dpi-desync-split-pos=2",
+      "--dpi-desync-fooling=badseq",
+      "--dpi-desync-repeats=6",
+      "--new",
+      "--filter-udp=50000-50100",
+      "--filter-l7=discord,stun",
+      "--dpi-desync=fake",
+      "--dpi-desync-repeats=6"
+    ]
+  },
+  "customProxy": {
+    "url": "socks5://127.0.0.1:1080"
+  }
+}

@@ -1,0 +1,40 @@
+/* Fluent — Windows 11: Mica-поверхности, 8px скругления, акцент голубой, тонкие границы. */
+html[data-wd-theme="fluent"]:root {
+  --wd-accent: #60cdff;
+  --wd-accent-2: #99ebff;
+  --wd-on-accent: #003548;
+  --wd-surface-0: #1c1c1c;
+  --wd-surface-1: #202020;
+  --wd-surface-2: #272727;
+  --wd-surface-3: #323232;
+  --wd-text: #ffffff;
+  --wd-text-muted: #c5c5c5;
+  --wd-border: rgba(255, 255, 255, .0837);
+  --wd-radius-sm: 4px;
+  --wd-radius-md: 8px;
+  --wd-radius-lg: 8px;
+}
+html[data-wd-theme="fluent"] [class*="channelTextArea_"] {
+  border: 1px solid var(--wd-border); border-bottom: 2px solid var(--wd-text-muted);
+  border-radius: var(--wd-radius-md);
+}
+html[data-wd-theme="fluent"] [class*="channelTextArea_"]:focus-within { border-bottom-color: var(--wd-accent); }
+html[data-wd-theme="fluent"] [class*="popout_"],
+html[data-wd-theme="fluent"] [class*="menu_"],
+html[data-wd-theme="fluent"] [class*="modal_"][role="dialog"] {
+  background: rgba(44, 44, 44, .86);
+  backdrop-filter: blur(30px) saturate(125%);
+  -webkit-backdrop-filter: blur(30px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, .0837);
+  box-shadow: 0 8px 16px rgba(0,0,0,.28), 0 0 2px rgba(0,0,0,.24);
+}
+/* выбранный элемент: акцентная полоска слева, как в навигации Windows 11 */
+html[data-wd-theme="fluent"] [class*="modeSelected_"] { position: relative; background: var(--background-modifier-selected) !important; }
+html[data-wd-theme="fluent"] [class*="modeSelected_"]::before {
+  content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 3px; border-radius: 3px; background: var(--wd-accent);
+}
+html[data-wd-theme="fluent"] [class*="lookFilled_"][class*="colorBrand_"] {
+  background: var(--wd-accent); color: var(--wd-on-accent); border-radius: var(--wd-radius-sm);
+}
+html[data-wd-theme="fluent"] [class*="lookFilled_"][class*="colorBrand_"]:hover { background: #8adaff; }
+html[data-wd-theme="fluent"] [class*="lookFilled_"][class*="colorBrand_"]:active { background: #4cb6e2; }

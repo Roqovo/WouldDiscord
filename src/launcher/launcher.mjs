@@ -23,6 +23,41 @@ const ZAPRET_RUN_FILE = path.join(PUBLIC_WORK_DIR, "zapret.run");
 const ZAPRET_DEAD_FILE = path.join(PUBLIC_WORK_DIR, "zapret.dead");
 const WINWS_OUT_LOG = path.join(PUBLIC_WORK_DIR, "winws.out.log");
 const WINWS_ERR_LOG = path.join(PUBLIC_WORK_DIR, "winws.err.log");
+const VOICE_TASK_NAME = "WouldDiscordVoice";
+
+function tryRunVoiceTaskNoUac() {
+    return new Promise((resolve) => {
+        const proc = spawn("schtasks.exe", ["/Run", "/TN", VOICE_TASK_NAME], {
+            windowsHide: true
+        });
+        proc.on("error", () => resolve(false));
+        proc.on("exit", (code) => resolve(code === 0));
+    });
+}
+
+async function waitForZapretAlive(timeoutMs) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+        if (fs.existsSync(ZAPRET_DEAD_FILE)) {
+            const codeText = fs.readFileSync(ZAPRET_DEAD_FILE, "utf8").trim();
+            const logs = readWinwsLogs();
+            throw new Error(`winws.exe завершился сразу (${codeText})${logs ? ": " + logs : ""}`);
+        }
+        if (await isZapretAlive()) {
+            await new Promise((r) => setTimeout(r, 600));
+            if (fs.existsSync(ZAPRET_DEAD_FILE)) {
+                const codeText = fs.readFileSync(ZAPRET_DEAD_FILE, "utf8").trim();
+                const logs = readWinwsLogs();
+                throw new Error(`winws.exe упал при запуске (${codeText})${logs ? ": " + logs : ""}`);
+            }
+            if (await isZapretAlive()) {
+                return true;
+            }
+        }
+        await new Promise((r) => setTimeout(r, 250));
+    }
+    return false;
+}
 
 export function isZapretAlive() {
     return new Promise((resolve) => {
@@ -147,44 +182,45 @@ try {
 
     onLog?.(`Запуск обхода голоса (${strategy.name})...`);
 
-    const launcherPs = `$ErrorActionPreference = 'Stop'; Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File','${watcherScriptPath.replace(/'/g, "''")}') -Verb RunAs -WindowStyle Hidden`;
-    const encodedCmd = Buffer.from(launcherPs, "utf16le").toString("base64");
-
-    await new Promise((resolve, reject) => {
-        const proc = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedCmd], {
-            windowsHide: true
-        });
-        let stderr = "";
-        proc.stderr.on("data", (d) => (stderr += d.toString()));
-        proc.on("exit", (code) => {
-            if (code === 0) resolve();
-            else reject(new Error(stderr.trim() || "Отменён запрос прав администратора (UAC)"));
-        });
-    });
-
-    // Verify winws.exe actually stayed alive (never report fake active status!)
-    const deadline = Date.now() + 4500;
     let alive = false;
-    while (Date.now() < deadline) {
-        if (fs.existsSync(ZAPRET_DEAD_FILE)) {
-            const codeText = fs.readFileSync(ZAPRET_DEAD_FILE, "utf8").trim();
-            const logs = readWinwsLogs();
-            throw new Error(`winws.exe завершился сразу (${codeText})${logs ? ": " + logs : ""}`);
-        }
-        if (await isZapretAlive()) {
-            // Confirm it survives another 600ms without crashing on WinDivert init
-            await new Promise((r) => setTimeout(r, 600));
-            if (fs.existsSync(ZAPRET_DEAD_FILE)) {
-                const codeText = fs.readFileSync(ZAPRET_DEAD_FILE, "utf8").trim();
-                const logs = readWinwsLogs();
-                throw new Error(`winws.exe упал при запуске (${codeText})${logs ? ": " + logs : ""}`);
-            }
-            if (await isZapretAlive()) {
-                alive = true;
-                break;
-            }
-        }
-        await new Promise((r) => setTimeout(r, 250));
+    if (await tryRunVoiceTaskNoUac()) {
+        alive = await waitForZapretAlive(2500);
+    }
+
+    if (!alive) {
+        const escapedGuard = watcherScriptPath.replace(/'/g, "''");
+        const setupTaskPath = path.join(PUBLIC_WORK_DIR, "setup-voice-task.ps1");
+        const setupContent = `
+$ErrorActionPreference = "SilentlyContinue"
+$taskUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \`"${escapedGuard}\`""
+$principal = New-ScheduledTaskPrincipal -UserId $taskUser -LogonType Interactive -RunLevel Highest
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName '${VOICE_TASK_NAME}' -Action $action -Principal $principal -Settings $settings -Force | Out-Null
+$taskFile = Join-Path $env:SystemRoot "System32\\Tasks\\${VOICE_TASK_NAME}"
+if (Test-Path $taskFile) {
+    & icacls.exe $taskFile /grant "$($taskUser):(RX)" | Out-Null
+}
+Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoProfile","-ExecutionPolicy","Bypass","-WindowStyle","Hidden","-File",'${escapedGuard}') -WindowStyle Hidden
+`;
+        fs.writeFileSync(setupTaskPath, "\uFEFF" + setupContent, "utf8");
+
+        const launcherPs = `$ErrorActionPreference = 'Stop'; Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File','${setupTaskPath.replace(/'/g, "''")}') -Verb RunAs -WindowStyle Hidden`;
+        const encodedCmd = Buffer.from(launcherPs, "utf16le").toString("base64");
+
+        await new Promise((resolve, reject) => {
+            const proc = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedCmd], {
+                windowsHide: true
+            });
+            let stderr = "";
+            proc.stderr.on("data", (d) => (stderr += d.toString()));
+            proc.on("exit", (code) => {
+                if (code === 0) resolve();
+                else reject(new Error(stderr.trim() || "Отменён запрос прав администратора (UAC)"));
+            });
+        });
+
+        alive = await waitForZapretAlive(4500);
     }
 
     if (!alive) {

@@ -148,11 +148,39 @@ def main():
     run(["java", "-Xmx4g", "-jar", args.apkeditor, "b", "-i", str(dec_dir), "-o", str(edited_apk)])
     append_dex_to_apk(edited_apk, Path(args.vpn_dex).resolve())
 
+    aligned_apk = work / "discord-aligned.apk"
+    signed_apk = work / "discord-signed.apk"
+    keystore = work / "would.keystore"
+
+    sdk_root = os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME") or ""
+    build_tools = sorted((Path(sdk_root) / "build-tools").glob("*")) if sdk_root else []
+    bt_dir = build_tools[-1] if build_tools else None
+    zipalign_bin = str(bt_dir / "zipalign") if bt_dir and (bt_dir / "zipalign").exists() else "zipalign"
+    apksigner_bin = str(bt_dir / "apksigner") if bt_dir and (bt_dir / "apksigner").exists() else "apksigner"
+
+    run([
+        "keytool", "-genkeypair", "-noprompt",
+        "-keystore", str(keystore),
+        "-alias", "would",
+        "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
+        "-storepass", "woulddiscord", "-keypass", "woulddiscord",
+        "-dname", "CN=WouldDiscord,O=Would,C=US"
+    ])
+    run([zipalign_bin, "-p", "-f", "4", str(edited_apk), str(aligned_apk)])
+    run([
+        apksigner_bin, "sign",
+        "--ks", str(keystore),
+        "--ks-pass", "pass:woulddiscord",
+        "--key-pass", "pass:woulddiscord",
+        "--out", str(signed_apk),
+        str(aligned_apk)
+    ])
+
     lsp_out = work / "lspatch_out"
     lsp_out.mkdir(parents=True, exist_ok=True)
     run([
         "java", "-Xmx4g", "-jar", args.lspatch,
-        str(edited_apk),
+        str(signed_apk),
         "-f",
         "-l", "2",
         "-m", str(Path(args.revenge_apk).resolve()),

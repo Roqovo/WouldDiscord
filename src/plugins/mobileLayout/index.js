@@ -47,10 +47,9 @@
     '.wd-mob-backdrop{position:fixed;inset:0;z-index:940;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s ease}',
     'html[data-wd-platform="android"][data-wd-drawer="open"] .wd-mob-backdrop{opacity:1;pointer-events:auto}',
 
-    /* Кнопки управления в шапке и запасная кнопка */
-    '.wd-mob-menu-btn,.wd-mob-mod-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:36px;height:34px;border-radius:10px;cursor:pointer;color:var(--interactive-normal,#dbdee1);background:rgba(255,255,255,.07);font-size:17px;line-height:1;flex:0 0 auto;margin-inline:2px 6px}',
-    '.wd-mob-menu-btn:active,.wd-mob-mod-btn:active{background:rgba(141,209,176,.22);color:#fff}',
-    '.wd-mob-mod-btn{width:auto;padding:0 9px;font-size:13px;gap:4px;margin-inline:4px 0}',
+    /* Кнопка открытия шторки в шапке и запасная кнопка */
+    '.wd-mob-menu-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:36px;height:34px;border-radius:10px;cursor:pointer;color:var(--interactive-normal,#dbdee1);background:rgba(255,255,255,.07);font-size:17px;line-height:1;flex:0 0 auto;margin-inline:2px 6px}',
+    '.wd-mob-menu-btn:active{background:rgba(141,209,176,.22);color:#fff}',
     '.wd-mob-fallback{position:fixed;top:10px;left:10px;z-index:935;height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(20,24,22,.9);color:#eef3f0;font-size:14px;font-weight:600;display:none;align-items:center;gap:6px;cursor:pointer;backdrop-filter:blur(8px)}',
     'html[data-wd-platform="android"][data-wd-mob-app="1"]:not([data-wd-mob-toolbar="1"]) .wd-mob-fallback{display:flex}',
 
@@ -92,14 +91,6 @@
     setDrawerOpen(!isDrawerOpen());
   }
 
-  function openModMenu(e) {
-    if (e) { e.preventDefault(); e.stopPropagation(); }
-    setDrawerOpen(false);
-    if (window.__wdModSettings && typeof window.__wdModSettings.open === 'function') {
-      window.__wdModSettings.open();
-    }
-  }
-
   function injectButtons() {
     var hasAppShell = Boolean(document.querySelector('[class*="base_"] [class*="sidebar_"]'));
     if (hasAppShell) document.documentElement.dataset.wdMobApp = '1';
@@ -118,17 +109,6 @@
         hdr.insertBefore(btn, hdr.firstChild);
       }
       hasHeaderBtn = true;
-
-      var toolbar = hdr.querySelector('[class*="toolbar_"]');
-      if (toolbar && !toolbar.querySelector('.wd-mob-mod-btn')) {
-        var modBtn = document.createElement('button');
-        modBtn.type = 'button';
-        modBtn.className = 'wd-mob-mod-btn';
-        modBtn.setAttribute('aria-label', 'Настройки Would Discord');
-        modBtn.textContent = '⚙';
-        modBtn.addEventListener('click', openModMenu);
-        toolbar.insertBefore(modBtn, toolbar.firstChild);
-      }
     });
 
     if (hasHeaderBtn) document.documentElement.dataset.wdMobToolbar = '1';
@@ -137,6 +117,9 @@
     // Размечаем сплит-контейнер актуальной модалки настроек Discord 2026 для вертикального адаптива
     var sideItem = document.querySelector('[data-settings-sidebar-item]');
     var anchorItem = document.querySelector('[data-nav-anchor-key]');
+    if (sideItem && isDrawerOpen()) {
+      setDrawerOpen(false);
+    }
     if (sideItem && anchorItem) {
       var sideAncestors = [];
       for (var s = sideItem.parentElement; s && s !== document.body; s = s.parentElement) sideAncestors.push(s);
@@ -239,7 +222,7 @@
     if (backdropEl) { backdropEl.remove(); backdropEl = null; }
     if (fallbackBtn) { fallbackBtn.remove(); fallbackBtn = null; }
     if (styleEl) { styleEl.remove(); styleEl = null; }
-    document.querySelectorAll('.wd-mob-menu-btn, .wd-mob-mod-btn').forEach(function (el) { el.remove(); });
+    document.querySelectorAll('.wd-mob-menu-btn').forEach(function (el) { el.remove(); });
     document.removeEventListener('click', onDocumentClick, true);
     document.removeEventListener('touchstart', onTouchStart);
     document.removeEventListener('touchend', onTouchEnd);

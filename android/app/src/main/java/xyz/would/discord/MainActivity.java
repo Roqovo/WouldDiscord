@@ -383,7 +383,7 @@ public class MainActivity extends AppCompatActivity {
                 "document.documentElement.dataset.wouldDiscord = '1';" +
                 "if (!window.WouldDiscord) {" +
                 "  window.WouldDiscord = {" +
-                "    version: '0.2.2'," +
+                "    version: '0.2.3'," +
                 "    platform: 'android'," +
                 "    getProxyPort: () => Promise.resolve(Number(window.WouldNative.getProxyPort()) || null)," +
                 "    getInstallMeta: () => Promise.resolve(JSON.parse(window.WouldNative.getInstallMeta()))," +

@@ -46,7 +46,6 @@
   ];
 
   var styleEl = null;
-  var fabEl = null;
   var modalEl = null;
   var inlineWrap = null;
   var inlinePanel = null;
@@ -67,10 +66,6 @@
     '.wd-ms-tab:hover,.wd-ms-tab.wd-active{background:#8dd1b0;color:#0b2017;border-color:#8dd1b0}',
     '.wd-ms-sec{scroll-margin-top:52px;margin-bottom:14px;padding:12px 14px;border-radius:10px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.06);transition:border-color .2s}',
     '.wd-ms-sec.wd-sec-focus{border-color:rgba(141,209,176,.55)}',
-    '.wd-ms-fab{position:fixed;bottom:62px;left:12px;z-index:9000;height:30px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:#181e1b;color:#eef3f0;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:border-color .15s}',
-    'html[data-wd-platform="android"] .wd-ms-fab{top:10px;right:10px;bottom:auto;left:auto;height:32px;border-radius:999px;background:rgba(24,30,27,.88);backdrop-filter:blur(8px)}',
-    'html[data-wd-platform="android"][data-wd-mob-toolbar="1"] .wd-ms-fab{display:none!important}',
-    '.wd-ms-fab:hover,.wd-ms-fab:focus-visible{border-color:#8dd1b0;outline:none}',
     '.wd-ms-backdrop{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:20px}',
     'html[data-wd-platform="android"] .wd-ms-backdrop{padding:8px;align-items:flex-end}',
     '.wd-ms-modal{width:100%;max-width:580px;max-height:86vh;overflow-y:auto;background:var(--background-secondary,#181e1b);color:var(--text-normal,#eef3f0);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:18px 20px;font-family:var(--font-primary,"Segoe UI",sans-serif)}',
@@ -894,17 +889,6 @@
       styleEl.textContent = CSS;
       document.head.appendChild(styleEl);
     }
-    if (!fabEl) {
-      fabEl = document.createElement('button');
-      fabEl.className = 'wd-ms-fab';
-      fabEl.title = 'Настройки Would Discord (Ctrl+Shift+M)';
-      fabEl.innerHTML = '<span>⚙</span><span>Would Mod</span>';
-      fabEl.addEventListener('click', function () {
-        if (document.querySelector('[data-settings-sidebar-item]')) openInlineSettings();
-        else openModal();
-      });
-      document.body.appendChild(fabEl);
-    }
     injectIntoSettingsSidebar();
     observer = new MutationObserver(injectIntoSettingsSidebar);
     observer.observe(document.body, { childList: true, subtree: true });
@@ -915,7 +899,6 @@
     closeModal();
     closeInlineSettings();
     if (observer) { observer.disconnect(); observer = null; }
-    if (fabEl) { fabEl.remove(); fabEl = null; }
     if (styleEl) { styleEl.remove(); styleEl = null; }
     document.querySelectorAll('[data-wd-settings-block], [data-wd-settings-btn]').forEach(function (el) { el.remove(); });
     window.removeEventListener('keydown', onKeyDown, true);

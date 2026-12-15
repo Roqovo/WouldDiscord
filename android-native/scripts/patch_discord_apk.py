@@ -205,7 +205,10 @@ def main():
         shutil.rmtree(repack_dir)
     repack_dir.mkdir(parents=True)
 
-    run(["unzip", "-q", "-o", str(apks[0]), "-d", str(repack_dir)])
+    if shutil.which("7z"):
+        run(["7z", "x", "-y", f"-o{repack_dir}", str(apks[0])])
+    else:
+        subprocess.run(["jar", "xf", str(apks[0])], cwd=str(repack_dir), check=True)
 
     meta_inf = repack_dir / "META-INF"
     if meta_inf.exists():

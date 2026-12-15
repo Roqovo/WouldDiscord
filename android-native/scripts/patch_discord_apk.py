@@ -200,29 +200,40 @@ def main():
     if not apks:
         raise RuntimeError("LSPatch produced no APK output")
 
+    repack_dir = work / "final_repack_dir"
+    if repack_dir.exists():
+        shutil.rmtree(repack_dir)
+    repack_dir.mkdir(parents=True)
+
+    run(["unzip", "-q", "-o", str(apks[0]), "-d", str(repack_dir)])
+
+    meta_inf = repack_dir / "META-INF"
+    if meta_inf.exists():
+        for f in meta_inf.iterdir():
+            if f.is_file() and (f.suffix.upper() in (".SF", ".RSA", ".DSA", ".EC") or f.name == "MANIFEST.MF"):
+                f.unlink()
+
+    repack_lib = repack_dir / "lib"
+    allowed_abis = set(existing_abis)
+    if repack_lib.exists():
+        for abi_dir in list(repack_lib.iterdir()):
+            if abi_dir.is_dir() and abi_dir.name not in allowed_abis:
+                shutil.rmtree(abi_dir)
+
     repacked_apk = work / "discord-final-repacked.apk"
     aligned_final_apk = work / "discord-final-aligned.apk"
     out_apk = Path(args.output_apk).resolve()
+    if repacked_apk.exists():
+        repacked_apk.unlink()
 
-    allowed_abis = set(existing_abis)
-    with zipfile.ZipFile(apks[0], "r") as zin, zipfile.ZipFile(repacked_apk, "w") as zout:
-        for info in zin.infolist():
-            name = info.filename
-            if name.startswith("META-INF/") and (
-                name.endswith(".SF") or name.endswith(".RSA") or name.endswith(".DSA")
-                or name.endswith(".EC") or name == "META-INF/MANIFEST.MF"
-            ):
-                continue
-            if name.startswith("lib/"):
-                parts = name.split("/")
-                if len(parts) >= 2 and parts[1] not in allowed_abis:
-                    continue
-            must_store = (name == "resources.arsc") or (name.startswith("lib/") and name.endswith(".so"))
-            comp = zipfile.ZIP_STORED if (must_store or info.compress_type == zipfile.ZIP_STORED) else zipfile.ZIP_DEFLATED
-            new_info = zipfile.ZipInfo(name, date_time=info.date_time)
-            new_info.compress_type = comp
-            new_info.external_attr = info.external_attr
-            zout.writestr(new_info, zin.read(name))
+    store_targets = []
+    if (repack_dir / "resources.arsc").exists():
+        store_targets.append("resources.arsc")
+    if (repack_dir / "lib").exists():
+        store_targets.append("lib")
+    if store_targets:
+        subprocess.run(["zip", "-q", "-0", "-r", str(repacked_apk), *store_targets], cwd=str(repack_dir), check=True)
+    subprocess.run(["zip", "-q", "-r", "-u", str(repacked_apk), ".", "-x", "resources.arsc", "lib/*"], cwd=str(repack_dir), check=True)
 
     run([zipalign_bin, "-p", "-f", "4", str(repacked_apk), str(aligned_final_apk)])
     run([

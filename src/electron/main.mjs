@@ -208,6 +208,7 @@ async function createMainWindow() {
 
 const smokeTest = process.argv.includes("--smoke-test");
 
+    const iconPath = path.join(ROOT, "assets", "icon.ico");
     mainWindow = new BrowserWindow({
         width: 1280,
         height: 800,
@@ -215,6 +216,7 @@ const smokeTest = process.argv.includes("--smoke-test");
         minHeight: 600,
         show: !smokeTest,
         title: "Would Discord",
+        icon: fs.existsSync(iconPath) ? iconPath : undefined,
         backgroundColor: "#111513",
         autoHideMenuBar: true,
         webPreferences: {

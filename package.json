@@ -1,6 +1,6 @@
 {
   "name": "would-discord",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Standalone Discord client for Windows & Android with built-in DoH/TLS-Split networking, themes, and profile styles",
   "main": "src/electron/main.mjs",
   "private": true,
@@ -21,10 +21,12 @@
     },
     "files": [
       "src/**/*",
+      "assets/**/*",
       "package.json"
     ],
     "win": {
-      "signAndEditExecutable": false,
+      "icon": "assets/icon.ico",
+      "signExecutable": false,
       "target": [
         {
           "target": "nsis",
@@ -45,7 +47,10 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": false,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico"
     }
   },
   "devDependencies": {

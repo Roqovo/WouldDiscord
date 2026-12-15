@@ -45,7 +45,7 @@
     everyone: {},
     users: {
       '@me': {
-        badges: ['dev'],
+        badges: [],
         frame: 'neon',
         shape: 'squircle',
         nick: { gradient: ['#ff3c9e', '#19e3ff'], angle: 90, animate: true, font: '' }
@@ -218,23 +218,26 @@
   }
 
   function detectMyId() {
-    var img = document.querySelector('[class*="panels_"] img[src*="/avatars/"]');
+    var pathName = (location && location.pathname) || '';
+    var panel = document.querySelector('[class*="panels_"]');
+    if (!panel || pathName.indexOf('/login') === 0 || pathName.indexOf('/register') === 0) {
+      myId = null;
+      return;
+    }
+    var img = panel.querySelector('img[src*="/avatars/"]');
     if (img) myId = idFromSrc(img.getAttribute('src')) || myId;
     if (!myId) {
-      myId = idFromStorage() || myId;
-    }
-    if (!myId) {
-      var panel = document.querySelector('[class*="panels_"]');
-      if (panel) {
-        var panelUid = panel.querySelector('[data-user-id]');
-        myId = (panelUid && panelUid.getAttribute('data-user-id')) || idFromReact(panel) || myId;
-        if (!myId) {
-          var inner = panel.querySelectorAll('[class*="avatarWrapper_"], [class*="nameTag_"], [class*="panelTitleContainer_"]');
-          for (var i = 0; i < inner.length && !myId; i++) {
-            myId = idFromReact(inner[i]);
-          }
+      var panelUid = panel.querySelector('[data-user-id]');
+      myId = (panelUid && panelUid.getAttribute('data-user-id')) || idFromReact(panel) || myId;
+      if (!myId) {
+        var inner = panel.querySelectorAll('[class*="avatarWrapper_"], [class*="nameTag_"], [class*="panelTitleContainer_"]');
+        for (var i = 0; i < inner.length && !myId; i++) {
+          myId = idFromReact(inner[i]);
         }
       }
+    }
+    if (!myId) {
+      myId = idFromStorage() || myId;
     }
   }
 
@@ -294,11 +297,17 @@
     if (realId && registry.userStyles && registry.userStyles[realId]) {
       s = Object.assign(s, registry.userStyles[realId]);
     }
-    var isMe = id === '@me' || (id && id === myId);
-    if (isMe && users['@me']) s = Object.assign(s, users['@me']);
-    if (id && id !== '@me' && users[id]) s = Object.assign(s, users[id]);
+    var isMe = Boolean(myId && (id === '@me' || id === myId));
+    if (isMe && users['@me']) {
+      var safeMe = Object.assign({}, users['@me']);
+      delete safeMe.badges;
+      s = Object.assign(s, safeMe);
+    }
+    if (realId && users[realId]) s = Object.assign(s, users[realId]);
 
-    var combined = Array.isArray(s.badges) ? s.badges.slice() : [];
+    var combined = (realId && users[realId] && Array.isArray(users[realId].badges))
+      ? users[realId].badges.slice()
+      : [];
     if (realId && Array.isArray(registry.badges)) {
       registry.badges.forEach(function (b) {
         if (b && b.id && Array.isArray(b.users) && b.users.indexOf(realId) !== -1) {
@@ -612,6 +621,11 @@
     start: start,
     stop: stop,
     getMyId: function () { detectMyId(); return myId; },
+    getMyBadges: function () {
+      detectMyId();
+      if (!myId) return [];
+      return (settingsFor(myId).badges || []).map(badgeDef).filter(Boolean);
+    },
     getInstallMeta: function () { return Object.assign({}, installMeta); },
     getAllBadgeDefs: allBadgeDefs,
     refreshRegistry: function () {

@@ -4,16 +4,28 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
+import android.net.http.SslError;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
@@ -48,9 +60,20 @@ public class MainActivity extends AppCompatActivity {
     private static final String DISCORD_URL = "https://discord.com/app";
 
     private WebView webView;
+    private LinearLayout statusOverlay;
+    private TextView statusText;
+    private Button retryBtn;
+    private Button directBtn;
+
     private TlsSplitProxy proxy;
     private int proxyPort = 0;
+    private boolean earlyBootInjected = false;
     private ValueCallback<Uri[]> filePathCallback;
+
+    private String cachedThemesCss = "";
+    private String cachedMobileJs = "";
+    private String cachedProfileJs = "";
+    private String cachedSettingsJs = "";
 
     private final ActivityResultLauncher<Intent> filePickerLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -69,22 +92,42 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         ensureInstallMeta();
+        preloadModAssets();
         requestAudioIfNeeded();
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF111513);
 
         webView = new WebView(this);
         webView.setBackgroundColor(0xFF111513);
-        setContentView(webView);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        buildStatusOverlay(root);
+        setContentView(root);
+
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(webView, true);
 
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
+        ws.setCacheMode(WebSettings.LOAD_DEFAULT);
+        ws.setUseWideViewPort(true);
+        ws.setLoadWithOverviewMode(false);
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setAllowFileAccess(false);
         ws.setSupportZoom(false);
+        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         String ua = ws.getUserAgentString();
         if (ua != null) {
-            ws.setUserAgentString(ua.replace("; wv)", ")").replace("; wv", ""));
+            ws.setUserAgentString(
+                    ua.replace("; wv)", ")").replace("; wv", "").replace("Version/4.0 ", "")
+            );
         }
 
         webView.addJavascriptInterface(new NativeBridge(), "WouldNative");
@@ -93,24 +136,79 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
                 String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
-                if (host.contains("discord.com") || host.contains("discord.gg") || host.contains("discordapp.com")) {
+                if (("https".equals(scheme) || "http".equals(scheme)) && (
+                        host.contains("discord.com")
+                                || host.contains("discord.gg")
+                                || host.contains("discordapp.com")
+                                || host.contains("discord.media")
+                                || host.contains("hcaptcha.com")
+                                || host.contains("cloudflare.com")
+                                || host.contains("google.com")
+                                || host.contains("gstatic.com"))) {
                     return false;
                 }
-                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (Exception ignored) {
+                }
                 return true;
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                earlyBootInjected = false;
+                if (url != null && url.contains("discord.com")) {
+                    earlyBootInjected = true;
+                    injectEarlyBootstrap(view);
+                }
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                CookieManager.getInstance().flush();
                 if (url != null && url.contains("discord.com")) {
                     injectMods(view);
+                    hideStatusOverlay();
                 }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request != null && request.isForMainFrame()) {
+                    String desc = error != null && error.getDescription() != null
+                            ? error.getDescription().toString()
+                            : "Ошибка загрузки";
+                    showErrorState("Не удалось открыть Discord (" + desc + "). Прокси порт: " + proxyPort);
+                }
+            }
+
+            @Override
+            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                handler.cancel();
+                showErrorState("Ошибка SSL: " + (error != null ? error.toString() : "unknown"));
             }
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                if (statusOverlay.getVisibility() == View.VISIBLE && retryBtn.getVisibility() != View.VISIBLE) {
+                    statusText.setText("Загрузка Discord: " + newProgress + "%");
+                }
+                if (!earlyBootInjected && newProgress >= 30 && view.getUrl() != null && view.getUrl().contains("discord.com")) {
+                    earlyBootInjected = true;
+                    injectEarlyBootstrap(view);
+                }
+                if (newProgress >= 75) {
+                    hideStatusOverlay();
+                }
+            }
+
             @Override
             public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> request.grant(request.getResources()));
@@ -141,6 +239,89 @@ public class MainActivity extends AppCompatActivity {
         startProxyAndLoad();
     }
 
+    private void preloadModAssets() {
+        cachedThemesCss = readThemesCss();
+        cachedMobileJs = readAsset("would/plugins/mobileLayout.js");
+        cachedProfileJs = readAsset("would/plugins/profileStyle.js");
+        cachedSettingsJs = readAsset("would/plugins/modSettings.js");
+    }
+
+    private void buildStatusOverlay(FrameLayout root) {
+        statusOverlay = new LinearLayout(this);
+        statusOverlay.setOrientation(LinearLayout.VERTICAL);
+        statusOverlay.setGravity(Gravity.CENTER);
+        statusOverlay.setBackgroundColor(0xFF111513);
+        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        statusOverlay.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("Would Discord");
+        title.setTextColor(0xFF8DD1B0);
+        title.setTextSize(22f);
+        title.setGravity(Gravity.CENTER);
+        statusOverlay.addView(title);
+
+        statusText = new TextView(this);
+        statusText.setText("Подготовка быстрого соединения...");
+        statusText.setTextColor(0xFFEEF3F0);
+        statusText.setTextSize(14f);
+        statusText.setGravity(Gravity.CENTER);
+        statusText.setPadding(0, pad / 2, 0, pad / 2);
+        statusOverlay.addView(statusText);
+
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setGravity(Gravity.CENTER);
+
+        retryBtn = new Button(this);
+        retryBtn.setText("Повторить");
+        retryBtn.setVisibility(View.GONE);
+        retryBtn.setOnClickListener(v -> {
+            retryBtn.setVisibility(View.GONE);
+            directBtn.setVisibility(View.GONE);
+            statusText.setText("Перезапуск загрузки...");
+            webView.loadUrl(DISCORD_URL);
+        });
+        btnRow.addView(retryBtn);
+
+        directBtn = new Button(this);
+        directBtn.setText("Без прокси");
+        directBtn.setVisibility(View.GONE);
+        directBtn.setOnClickListener(v -> {
+            retryBtn.setVisibility(View.GONE);
+            directBtn.setVisibility(View.GONE);
+            statusText.setText("Загрузка напрямую...");
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+                ProxyController.getInstance().clearProxyOverride(
+                        ContextCompat.getMainExecutor(this),
+                        () -> webView.loadUrl(DISCORD_URL)
+                );
+            } else {
+                webView.loadUrl(DISCORD_URL);
+            }
+        });
+        btnRow.addView(directBtn);
+
+        statusOverlay.addView(btnRow);
+        root.addView(statusOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+    }
+
+    private void hideStatusOverlay() {
+        runOnUiThread(() -> statusOverlay.setVisibility(View.GONE));
+    }
+
+    private void showErrorState(String msg) {
+        runOnUiThread(() -> {
+            statusOverlay.setVisibility(View.VISIBLE);
+            statusText.setText(msg);
+            retryBtn.setVisibility(View.VISIBLE);
+            directBtn.setVisibility(View.VISIBLE);
+        });
+    }
+
     private void requestAudioIfNeeded() {
         List<String> needed = new ArrayList<>();
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -160,35 +341,50 @@ public class MainActivity extends AppCompatActivity {
             } catch (Exception ignored) {
                 proxyPort = 0;
             }
-            refreshRemoteBadgesInBackground();
+
+            // Delay remote badge check so it never competes with initial Discord boot
+            new Thread(() -> {
+                try {
+                    Thread.sleep(2000);
+                } catch (InterruptedException ignored) {
+                }
+                refreshRemoteBadgesInBackground();
+            }, "WouldBadgesSync").start();
+
             runOnUiThread(() -> {
                 if (proxyPort > 0 && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
-                    ProxyConfig cfg = new ProxyConfig.Builder()
-                            .addProxyRule("127.0.0.1:" + proxyPort)
-                            .addDirect()
-                            .bypassSimpleHostnames()
-                            .build();
-                    ProxyController.getInstance().setProxyOverride(
-                            cfg,
-                            ContextCompat.getMainExecutor(this),
-                            () -> webView.loadUrl(DISCORD_URL)
-                    );
-                } else {
-                    webView.loadUrl(DISCORD_URL);
+                    try {
+                        ProxyConfig cfg = new ProxyConfig.Builder()
+                                .addProxyRule("http://127.0.0.1:" + proxyPort)
+                                .addDirect()
+                                .bypassSimpleHostnames()
+                                .build();
+                        ProxyController.getInstance().setProxyOverride(
+                                cfg,
+                                ContextCompat.getMainExecutor(this),
+                                () -> {
+                                    statusText.setText("Загрузка Discord...");
+                                    webView.loadUrl(DISCORD_URL);
+                                }
+                        );
+                        return;
+                    } catch (Exception ignored) {
+                    }
                 }
+                statusText.setText("Загрузка Discord...");
+                webView.loadUrl(DISCORD_URL);
             });
         }, "WouldBoot").start();
     }
 
-    private void injectMods(WebView view) {
-        String themesCss = readThemesCss();
-        String profileJs = readAsset("would/plugins/profileStyle.js");
-        String settingsJs = readAsset("would/plugins/modSettings.js");
-
-        String bridgeWrapper =
+    private void injectEarlyBootstrap(WebView view) {
+        String boot =
+                "document.documentElement.dataset.wdPlatform = 'android';" +
+                "document.documentElement.dataset.wouldDiscord = '1';" +
                 "if (!window.WouldDiscord) {" +
                 "  window.WouldDiscord = {" +
-                "    version: '0.2.0'," +
+                "    version: '0.2.1'," +
+                "    platform: 'android'," +
                 "    getProxyPort: () => Promise.resolve(Number(window.WouldNative.getProxyPort()) || null)," +
                 "    getInstallMeta: () => Promise.resolve(JSON.parse(window.WouldNative.getInstallMeta()))," +
                 "    getBadgeRegistry: () => Promise.resolve(JSON.parse(window.WouldNative.getBadgeRegistry()))," +
@@ -196,17 +392,28 @@ public class MainActivity extends AppCompatActivity {
                 "      setTimeout(() => res(JSON.parse(window.WouldNative.refreshBadgeRegistry())), 0);" +
                 "    })" +
                 "  };" +
-                "}" +
+                "}";
+        view.evaluateJavascript(boot, null);
+        if (!cachedMobileJs.isEmpty()) {
+            view.evaluateJavascript("if (!window.__wdMobileLayout) {" + cachedMobileJs + "}", null);
+        }
+    }
+
+    private void injectMods(WebView view) {
+        injectEarlyBootstrap(view);
+
+        String cssInject =
                 "if (!document.getElementById('wd-themes-css')) {" +
                 "  var s = document.createElement('style');" +
                 "  s.id = 'wd-themes-css';" +
-                "  s.textContent = " + JSONObject.quote(themesCss) + ";" +
-                "  document.head.appendChild(s);" +
+                "  s.textContent = " + JSONObject.quote(cachedThemesCss) + ";" +
+                "  (document.head || document.documentElement).appendChild(s);" +
                 "}";
+        view.evaluateJavascript(cssInject, null);
 
-        view.evaluateJavascript(bridgeWrapper, null);
-        if (!profileJs.isEmpty()) view.evaluateJavascript(profileJs, null);
-        if (!settingsJs.isEmpty()) view.evaluateJavascript(settingsJs, null);
+        if (!cachedMobileJs.isEmpty()) view.evaluateJavascript(cachedMobileJs, null);
+        if (!cachedProfileJs.isEmpty()) view.evaluateJavascript(cachedProfileJs, null);
+        if (!cachedSettingsJs.isEmpty()) view.evaluateJavascript(cachedSettingsJs, null);
     }
 
     private String readThemesCss() {
@@ -278,8 +485,8 @@ public class MainActivity extends AppCompatActivity {
             if (!remoteUrl.startsWith("http")) return;
 
             HttpURLConnection conn = (HttpURLConnection) new URL(remoteUrl).openConnection();
-            conn.setConnectTimeout(4500);
-            conn.setReadTimeout(4500);
+            conn.setConnectTimeout(3000);
+            conn.setReadTimeout(3000);
             if (conn.getResponseCode() == 200) {
                 StringBuilder sb = new StringBuilder();
                 try (BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
@@ -339,10 +546,20 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onPause() {
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
+        CookieManager.getInstance().flush();
         if (proxy != null) {
             proxy.stop();
             proxy = null;
+        }
+        if (webView != null) {
+            webView.destroy();
         }
         super.onDestroy();
     }

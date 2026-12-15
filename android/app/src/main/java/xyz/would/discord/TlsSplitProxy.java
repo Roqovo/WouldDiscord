@@ -9,12 +9,13 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class TlsSplitProxy {
     private static final int MAX_HELLO_BYTES = 16384;
+    private static final int MAX_PRE_SNI_RECORD = 800;
+    private static final int PIPE_BUFFER = 32768;
 
     private final DohResolver resolver;
     private final ExecutorService pool = Executors.newCachedThreadPool();
@@ -71,6 +72,7 @@ public final class TlsSplitProxy {
                 prev1 = b;
                 if (reqBuf.size() > 8192) return;
             }
+            if (reqBuf.size() == 0) return;
 
             String headerText = reqBuf.toString(StandardCharsets.ISO_8859_1.name());
             String firstLine = headerText.split("\r\n", 2)[0];
@@ -89,7 +91,7 @@ public final class TlsSplitProxy {
             String ip = resolver.resolve(host);
             upstream = new Socket();
             upstream.setTcpNoDelay(true);
-            upstream.connect(new InetSocketAddress(ip, port), 5000);
+            upstream.connect(new InetSocketAddress(ip, port), 4000);
 
             cout.write("HTTP/1.1 200 Connection Established\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
             cout.flush();
@@ -113,9 +115,19 @@ public final class TlsSplitProxy {
         }
     }
 
+    private static int readFully(InputStream in, byte[] buf, int off, int len) throws IOException {
+        int total = 0;
+        while (total < len) {
+            int n = in.read(buf, off + total, len - total);
+            if (n < 0) break;
+            total += n;
+        }
+        return total;
+    }
+
     private static void forwardFirstTlsRecordWithSplit(InputStream cin, OutputStream uout) throws IOException {
         byte[] head = new byte[5];
-        int read = cin.read(head);
+        int read = readFully(cin, head, 0, 5);
         if (read <= 0) return;
 
         if (read < 5 || head[0] != 0x16 || head[1] != 0x03) {
@@ -132,13 +144,7 @@ public final class TlsSplitProxy {
         }
 
         byte[] payload = new byte[recordLen];
-        int offset = 0;
-        while (offset < recordLen) {
-            int n = cin.read(payload, offset, recordLen - offset);
-            if (n < 0) break;
-            offset += n;
-        }
-
+        int offset = readFully(cin, payload, 0, recordLen);
         if (offset < recordLen || payload[0] != 0x01) {
             uout.write(head, 0, read);
             uout.write(payload, 0, offset);
@@ -146,25 +152,23 @@ public final class TlsSplitProxy {
             return;
         }
 
-        int splitAt = findSniSplitOffset(payload);
-        if (splitAt <= 0 || splitAt >= recordLen) {
-            uout.write(head, 0, read);
-            uout.write(payload, 0, offset);
-            uout.flush();
-            return;
+        int sniMid = findSniSplitOffset(payload);
+        // Send pre-SNI portion cleanly (<=800B records), flush + pause 1ms right at SNI midpoint, then send remainder
+        int cursor = 0;
+        while (cursor < sniMid) {
+            int end = Math.min(sniMid, cursor + MAX_PRE_SNI_RECORD);
+            uout.write(buildHandshakeRecord(head[1], head[2], payload, cursor, end - cursor));
+            cursor = end;
         }
-
-        byte[] rec1 = buildHandshakeRecord(head[1], head[2], payload, 0, splitAt);
-        byte[] rec2 = buildHandshakeRecord(head[1], head[2], payload, splitAt, recordLen - splitAt);
-
-        uout.write(rec1);
         uout.flush();
         try {
-            Thread.sleep(2);
+            Thread.sleep(1);
         } catch (InterruptedException ignored) {
         }
-        uout.write(rec2);
-        uout.flush();
+        if (sniMid < recordLen) {
+            uout.write(buildHandshakeRecord(head[1], head[2], payload, sniMid, recordLen - sniMid));
+            uout.flush();
+        }
     }
 
     private static byte[] buildHandshakeRecord(byte verMajor, byte verMinor, byte[] payload, int off, int len) {
@@ -209,7 +213,7 @@ public final class TlsSplitProxy {
     }
 
     private static void pipe(InputStream in, OutputStream out, Socket a, Socket b) {
-        byte[] buf = new byte[16384];
+        byte[] buf = new byte[PIPE_BUFFER];
         try {
             int n;
             while ((n = in.read(buf)) != -1) {

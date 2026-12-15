@@ -25,6 +25,10 @@ fs.copyFileSync(
     path.join(ROOT, "src", "plugins", "modSettings", "index.js"),
     path.join(ASSETS_DIR, "plugins", "modSettings.js")
 );
+fs.copyFileSync(
+    path.join(ROOT, "src", "plugins", "mobileLayout", "index.js"),
+    path.join(ASSETS_DIR, "plugins", "mobileLayout.js")
+);
 
 for (const file of fs.readdirSync(path.join(ROOT, "src", "themes"))) {
     if (file.endsWith(".css")) {

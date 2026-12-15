@@ -55,9 +55,13 @@
     '.wd-ms-nav-item{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;margin:2px 0;border-radius:6px;cursor:pointer;font-size:14px;font-weight:500;color:var(--interactive-normal,#b5bac1);transition:background .12s,color .12s}',
     '.wd-ms-nav-item:hover,.wd-ms-nav-item:focus-visible{background:var(--background-modifier-hover,rgba(255,255,255,.06));color:var(--interactive-hover,#dbdee1);outline:2px solid #8dd1b0;outline-offset:-2px}',
     '.wd-ms-fab{position:fixed;bottom:62px;left:12px;z-index:9000;height:30px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:#181e1b;color:#eef3f0;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:border-color .15s}',
+    'html[data-wd-platform="android"] .wd-ms-fab{top:10px;right:10px;bottom:auto;left:auto;height:32px;border-radius:999px;background:rgba(24,30,27,.88);backdrop-filter:blur(8px)}',
+    'html[data-wd-platform="android"][data-wd-mob-toolbar="1"] .wd-ms-fab{display:none!important}',
     '.wd-ms-fab:hover,.wd-ms-fab:focus-visible{border-color:#8dd1b0;outline:none}',
     '.wd-ms-backdrop{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:20px}',
+    'html[data-wd-platform="android"] .wd-ms-backdrop{padding:8px;align-items:flex-end}',
     '.wd-ms-modal{width:100%;max-width:580px;max-height:86vh;overflow-y:auto;background:var(--background-secondary,#181e1b);color:var(--text-normal,#eef3f0);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:18px 20px;font-family:var(--font-primary,"Segoe UI",sans-serif)}',
+    'html[data-wd-platform="android"] .wd-ms-modal{max-width:100%;max-height:90dvh;border-radius:16px;padding:14px}',
     '.wd-ms-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.08)}',
     '.wd-ms-title{margin:0;font-size:17px;font-weight:700}',
     '.wd-ms-close{background:rgba(255,255,255,.08);color:inherit;border:none;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:15px}',
@@ -104,7 +108,10 @@
     closeModal();
     var ps = getPS();
     var cfg = ps ? ps.getConfig() : { enabled: true, showRegDate: true, badgeDefs: [], users: {} };
-    var me = (cfg.users && cfg.users['@me']) ? JSON.parse(JSON.stringify(cfg.users['@me'])) : {};
+    var myId = ps && typeof ps.getMyId === 'function' ? ps.getMyId() : null;
+    var me = (myId && cfg.users && cfg.users[myId])
+      ? JSON.parse(JSON.stringify(cfg.users[myId]))
+      : ((cfg.users && cfg.users['@me']) ? JSON.parse(JSON.stringify(cfg.users['@me'])) : {});
     if (!Array.isArray(me.badges)) me.badges = [];
     if (!me.nick) me.nick = { gradient: ['#ff3c9e', '#19e3ff'], angle: 90, animate: true, font: '' };
     if (!Array.isArray(me.nick.gradient) || me.nick.gradient.length < 2) me.nick.gradient = ['#ff3c9e', '#19e3ff'];
@@ -112,9 +119,8 @@
     var proxyPort = null;
     var voiceStatus = null;
     var ownerState = null;
+    var wd = window.WouldDiscord;
     try {
-      var wd = window.WouldDiscord;
-      var myId = ps && typeof ps.getMyId === 'function' ? ps.getMyId() : null;
       if (wd) {
         if (typeof wd.getProxyPort === 'function') proxyPort = await wd.getProxyPort();
         if (typeof wd.getVoiceStatus === 'function') voiceStatus = await wd.getVoiceStatus();
@@ -144,19 +150,20 @@
       return '<option value="' + escHtml(f.id) + '"' + ((me.nick.font || '') === f.id ? ' selected' : '') + '>' + escHtml(f.label) + '</option>';
     }).join('');
 
-    var allDefs = ps && typeof ps.getAllBadgeDefs === 'function' ? ps.getAllBadgeDefs() : (cfg.badgeDefs || []);
     var installMeta = ps && typeof ps.getInstallMeta === 'function' ? ps.getInstallMeta() : null;
-    var effectiveMeBadges = me.badges.slice();
-    if (installMeta && installMeta.earlyAdopter && !me.hideVeteran && effectiveMeBadges.indexOf('veteran_2027') === -1) {
-      effectiveMeBadges.push('veteran_2027');
-    }
+    var earnedDefs = (myId && ps && typeof ps.getMyBadges === 'function') ? ps.getMyBadges() : [];
 
-    var badgesHtml = allDefs.map(function (b) {
-      var checked = effectiveMeBadges.indexOf(b.id) !== -1 ? ' checked' : '';
-      var isCustom = b.id.indexOf('custom_') === 0;
-      var delBtn = isCustom ? '<button type="button" class="wd-ms-del" data-del-badge="' + escHtml(b.id) + '" title="Удалить значок">×</button>' : '';
-      return '<label class="wd-ms-badge-chk"><input type="checkbox" data-wd-badge="' + escHtml(b.id) + '"' + checked + '> ' + escHtml(b.icon) + ' ' + escHtml(b.title) + delBtn + '</label>';
-    }).join('');
+    var badgesHtml = !myId
+      ? '<span style="font-size:12px;color:var(--text-muted,#98a69e)">Войди в аккаунт Discord, чтобы увидеть свои значки.</span>'
+      : (earnedDefs.length
+          ? earnedDefs.map(function (b) {
+              return '<span class="wd-ms-badge-chk" title="' + escHtml(b.description || '') + '">' + escHtml(b.icon) + ' ' + escHtml(b.title) + '</span>';
+            }).join('')
+          : '<span style="font-size:12px;color:var(--text-muted,#98a69e)">Пока нет выданных значков.</span>');
+
+    var veteranToggleHtml = (myId && installMeta && installMeta.earlyAdopter)
+      ? '<div class="wd-ms-row"><span>Показывать значок «Старожил» (до 31.01.2027)</span><input id="wdVeteranShow" type="checkbox"' + (!me.hideVeteran ? ' checked' : '') + '></div>'
+      : '';
 
     var voiceSecHtml = '';
     if (voiceStatus) {
@@ -185,8 +192,12 @@
         '</div>';
     }
 
+    var hasDesktopOwner = Boolean(wd && typeof wd.setupOwner === 'function');
     var ownerBtnLabel = ownerState && ownerState.unlocked ? 'Панель владельца' : '🔒';
     var ownerBtnTitle = ownerState && ownerState.unlocked ? 'Открыть панель владельца (Ctrl+Shift+A)' : 'Панель владельца (Ctrl+Shift+A)';
+    var ownerBtnHtml = hasDesktopOwner
+      ? '<button id="wdOwnerBtn" type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm" title="' + ownerBtnTitle + '">' + ownerBtnLabel + '</button>'
+      : '';
 
     box.innerHTML =
       '<div class="wd-ms-head">' +
@@ -204,15 +215,9 @@
         '<div class="wd-ms-row"><span>Дата регистрации (Snowflake ID)</span><input id="wdRegDate" type="checkbox"' + (cfg.showRegDate !== false ? ' checked' : '') + '></div>' +
         '<div class="wd-ms-row"><span>Форма аватара</span><select id="wdShapeSel">' + shapeOptions + '</select></div>' +
         '<div class="wd-ms-row"><span>Рамка аватара</span><select id="wdFrameSel">' + frameOptions + '</select></div>' +
-        '<div style="margin-top:8px;font-size:12px;color:var(--text-muted,#98a69e)">Твои значки (нажми на значок, чтобы добавить/убрать):</div>' +
-        (installMeta && installMeta.earlyAdopter ? '<div style="margin-top:4px;font-size:11px;color:#8dd1b0">🏛️ Бейдж «Старожил» активен (установлено до 31.01.2027)</div>' : '') +
-        '<div class="wd-ms-badges">' + (badgesHtml || '<span>Нет значков</span>') + '</div>' +
-        '<div class="wd-ms-grid">' +
-          '<input id="wdNewIcon" class="wd-ms-input" type="text" placeholder="🔥" maxlength="6" value="⭐">' +
-          '<input id="wdNewTitle" class="wd-ms-input" type="text" placeholder="Название значка">' +
-          '<input id="wdNewDesc" class="wd-ms-input" type="text" placeholder="Описание (необяз.)">' +
-          '<button id="wdAddBadgeBtn" type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm">+ Добавить</button>' +
-        '</div>' +
+        veteranToggleHtml +
+        '<div style="margin-top:8px;font-size:12px;color:var(--text-muted,#98a69e)">Твои значки в профиле:</div>' +
+        '<div class="wd-ms-badges">' + badgesHtml + '</div>' +
       '</div>' +
       '<div class="wd-ms-sec">' +
         '<h3>Никнейм</h3>' +
@@ -221,9 +226,9 @@
         '<div class="wd-ms-row"><span>Анимация перелива градиента</span><input id="wdGradAnim" type="checkbox"' + (me.nick.animate ? ' checked' : '') + '></div>' +
       '</div>' +
       '<div class="wd-ms-foot">' +
-        '<span>' + (proxyPort ? 'TLS+DoH порт ' + proxyPort : 'Хоткей: Ctrl+Shift+M') + '</span>' +
+        '<span>' + (proxyPort ? 'TLS+DoH порт ' + proxyPort : (wd && wd.platform === 'android' ? 'Android Мод' : 'Хоткей: Ctrl+Shift+M')) + '</span>' +
         '<div style="display:flex;gap:8px;align-items:center">' +
-          '<button id="wdOwnerBtn" type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm" title="' + ownerBtnTitle + '">' + ownerBtnLabel + '</button>' +
+          ownerBtnHtml +
           '<button id="wdResetBtn" type="button" class="wd-ms-btn wd-ms-btn-sec">Сбросить</button>' +
           '<button id="wdDoneBtn" type="button" class="wd-ms-btn wd-ms-btn-pri">Готово</button>' +
         '</div>' +
@@ -238,9 +243,8 @@
       var nextTheme = box.querySelector('#wdThemeSel').value;
       p.setTheme(nextTheme);
 
-      var selectedBadges = Array.from(box.querySelectorAll('[data-wd-badge]:checked')).map(function (el) {
-        return el.getAttribute('data-wd-badge');
-      });
+      var vetEl = box.querySelector('#wdVeteranShow');
+      var hideVeteran = vetEl ? !vetEl.checked : Boolean(me.hideVeteran);
 
       var updated = p.getConfig();
       updated.enabled = box.querySelector('#wdProfEnabled').checked;
@@ -248,8 +252,7 @@
       updated.theme = nextTheme;
       updated.users = updated.users || {};
       updated.users['@me'] = Object.assign({}, updated.users['@me'] || {}, {
-        badges: selectedBadges,
-        hideVeteran: selectedBadges.indexOf('veteran_2027') === -1,
+        hideVeteran: hideVeteran,
         shape: box.querySelector('#wdShapeSel').value,
         frame: box.querySelector('#wdFrameSel').value,
         nick: {
@@ -259,54 +262,26 @@
           animate: box.querySelector('#wdGradAnim').checked
         }
       });
+      if (myId && updated.users[myId]) {
+        updated.users[myId] = Object.assign({}, updated.users[myId], {
+          hideVeteran: hideVeteran,
+          shape: updated.users['@me'].shape,
+          frame: updated.users['@me'].frame,
+          nick: updated.users['@me'].nick
+        });
+      }
       p.setConfig(updated);
     }
 
     box.querySelector('.wd-ms-close').addEventListener('click', closeModal);
     box.querySelector('#wdDoneBtn').addEventListener('click', closeModal);
-    box.querySelector('#wdOwnerBtn').addEventListener('click', openOwnerPanel);
+    var ownerBtn = box.querySelector('#wdOwnerBtn');
+    if (ownerBtn) ownerBtn.addEventListener('click', openOwnerPanel);
     box.querySelector('#wdResetBtn').addEventListener('click', function () {
       try { localStorage.removeItem('wd.profileStyle.config'); localStorage.removeItem('wd.theme'); } catch (e) {}
       var p = getPS();
       if (p) { p.setTheme('material3'); p.stop(); p.start(); }
       openModal();
-    });
-
-    box.querySelector('#wdAddBadgeBtn').addEventListener('click', function () {
-      var p = getPS();
-      if (!p) return;
-      var icon = (box.querySelector('#wdNewIcon').value || '⭐').trim();
-      var title = (box.querySelector('#wdNewTitle').value || '').trim();
-      var desc = (box.querySelector('#wdNewDesc').value || '').trim();
-      if (!title) { box.querySelector('#wdNewTitle').focus(); return; }
-      var id = 'custom_' + Date.now();
-      var updated = p.getConfig();
-      updated.badgeDefs = updated.badgeDefs || [];
-      updated.badgeDefs.push({ id: id, icon: icon, title: title, description: desc || 'Личный значок' });
-      updated.users = updated.users || {};
-      updated.users['@me'] = updated.users['@me'] || { badges: [] };
-      updated.users['@me'].badges = (updated.users['@me'].badges || []).concat([id]);
-      p.setConfig(updated);
-      openModal();
-    });
-
-    box.querySelectorAll('[data-del-badge]').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        var p = getPS();
-        if (!p) return;
-        var delId = btn.getAttribute('data-del-badge');
-        var updated = p.getConfig();
-        updated.badgeDefs = (updated.badgeDefs || []).filter(function (b) { return b.id !== delId; });
-        Object.keys(updated.users || {}).forEach(function (uid) {
-          if (Array.isArray(updated.users[uid].badges)) {
-            updated.users[uid].badges = updated.users[uid].badges.filter(function (id) { return id !== delId; });
-          }
-        });
-        p.setConfig(updated);
-        openModal();
-      });
     });
 
     box.querySelectorAll('select:not(#wdVoiceStrat), input[type=checkbox]').forEach(function (el) {

@@ -190,7 +190,7 @@ def main():
         "java", "-Xmx4g", "-jar", args.lspatch,
         str(signed_apk),
         "-f",
-        "-l", "2",
+        "-l", "1",
         "-m", str(Path(args.revenge_apk).resolve()),
         "-m", str(Path(args.would_xposed).resolve()),
         "-o", str(lsp_out)

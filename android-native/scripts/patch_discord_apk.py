@@ -41,6 +41,8 @@ def patch_manifest(manifest_path: Path):
     if app is None:
         raise RuntimeError("No <application> tag in AndroidManifest.xml")
 
+    app.set(f"{{{ANDROID_NS}}}label", "Would Discord")
+
     svc_name = "io.github.dovecoteescapee.byedpi.services.WouldVpnService"
     if not any(s.get(f"{{{ANDROID_NS}}}name") == svc_name for s in app.findall("service")):
         svc = ET.Element("service")
@@ -48,6 +50,9 @@ def patch_manifest(manifest_path: Path):
         svc.set(f"{{{ANDROID_NS}}}exported", "false")
         svc.set(f"{{{ANDROID_NS}}}permission", "android.permission.BIND_VPN_SERVICE")
         svc.set(f"{{{ANDROID_NS}}}foregroundServiceType", "specialUse")
+        prop = ET.SubElement(svc, "property")
+        prop.set(f"{{{ANDROID_NS}}}name", "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE")
+        prop.set(f"{{{ANDROID_NS}}}value", "Local DPI bypass VPN")
         inf = ET.SubElement(svc, "intent-filter")
         act = ET.SubElement(inf, "action")
         act.set(f"{{{ANDROID_NS}}}name", "android.net.VpnService")
@@ -69,16 +74,18 @@ def replace_icons(dec_dir: Path, icon_png: Path):
         return
     src = Image.open(icon_png).convert("RGBA")
     replaced = 0
-    for png in dec_dir.rglob("ic_launcher*.png"):
-        try:
-            with Image.open(png) as cur:
-                size = cur.size
-            resized = src.resize(size, Image.Resampling.LANCZOS)
-            resized.save(png, format="PNG")
-            replaced += 1
-        except Exception as e:
-            print(f"Warn: failed to replace {png}: {e}")
-    print(f"Replaced {replaced} launcher PNG icons")
+    for pattern in ("ic_launcher*.png", "ic_launcher*.webp", "ic_logo_square*.png", "ic_logo_square*.webp"):
+        for img_path in dec_dir.rglob(pattern):
+            try:
+                with Image.open(img_path) as cur:
+                    size = cur.size
+                    fmt = "WEBP" if img_path.suffix.lower() == ".webp" else "PNG"
+                resized = src.resize(size, Image.Resampling.LANCZOS)
+                resized.save(img_path, format=fmt)
+                replaced += 1
+            except Exception as e:
+                print(f"Warn: failed to replace {img_path}: {e}")
+    print(f"Replaced {replaced} launcher/logo icons")
 
 
 def inject_byedpi_libs(dec_dir: Path, byedpi_apk: Path):
@@ -94,6 +101,7 @@ def inject_byedpi_libs(dec_dir: Path, byedpi_apk: Path):
                     out_path.parent.mkdir(parents=True, exist_ok=True)
                     out_path.write_bytes(zf.read(arc))
                     print(f"Injected {arc}")
+    return existing_abis
 
 
 def append_dex_to_apk(apk_path: Path, extra_dex: Path):
@@ -142,7 +150,7 @@ def main():
 
     patch_manifest(dec_dir / "AndroidManifest.xml")
     replace_icons(dec_dir, Path(args.icon_png).resolve())
-    inject_byedpi_libs(dec_dir, Path(args.byedpi_apk).resolve())
+    existing_abis = inject_byedpi_libs(dec_dir, Path(args.byedpi_apk).resolve())
 
     edited_apk = work / "discord-edited.apk"
     run(["java", "-Xmx4g", "-jar", args.apkeditor, "b", "-i", str(dec_dir), "-o", str(edited_apk)])
@@ -191,8 +199,43 @@ def main():
     apks = list(lsp_out.glob("*.apk"))
     if not apks:
         raise RuntimeError("LSPatch produced no APK output")
-    shutil.copy2(apks[0], Path(args.output_apk).resolve())
-    print("Final patched APK:", args.output_apk, Path(args.output_apk).stat().st_size, "bytes")
+
+    repacked_apk = work / "discord-final-repacked.apk"
+    aligned_final_apk = work / "discord-final-aligned.apk"
+    out_apk = Path(args.output_apk).resolve()
+
+    allowed_abis = set(existing_abis)
+    with zipfile.ZipFile(apks[0], "r") as zin, zipfile.ZipFile(repacked_apk, "w") as zout:
+        for info in zin.infolist():
+            name = info.filename
+            if name.startswith("META-INF/") and (
+                name.endswith(".SF") or name.endswith(".RSA") or name.endswith(".DSA")
+                or name.endswith(".EC") or name == "META-INF/MANIFEST.MF"
+            ):
+                continue
+            if name.startswith("lib/"):
+                parts = name.split("/")
+                if len(parts) >= 2 and parts[1] not in allowed_abis:
+                    continue
+            must_store = (name == "resources.arsc") or (name.startswith("lib/") and name.endswith(".so"))
+            comp = zipfile.ZIP_STORED if (must_store or info.compress_type == zipfile.ZIP_STORED) else zipfile.ZIP_DEFLATED
+            new_info = zipfile.ZipInfo(name, date_time=info.date_time)
+            new_info.compress_type = comp
+            new_info.external_attr = info.external_attr
+            zout.writestr(new_info, zin.read(name))
+
+    run([zipalign_bin, "-p", "-f", "4", str(repacked_apk), str(aligned_final_apk)])
+    run([
+        apksigner_bin, "sign",
+        "--ks", str(keystore),
+        "--ks-pass", "pass:woulddiscord",
+        "--key-pass", "pass:woulddiscord",
+        "--out", str(out_apk),
+        str(aligned_final_apk)
+    ])
+    run([zipalign_bin, "-c", "-p", "4", str(out_apk)])
+    run([apksigner_bin, "verify", "--verbose", str(out_apk)])
+    print("Final patched APK:", args.output_apk, out_apk.stat().st_size, "bytes")
 
 
 if __name__ == "__main__":

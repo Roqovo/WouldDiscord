@@ -63,6 +63,10 @@
     'html[data-wd-platform="android"] [class*="membersWrap_"],html[data-wd-platform="android"] [class*="profilePanel_"]{position:fixed!important;top:48px!important;bottom:0!important;right:0!important;z-index:930!important;width:min(84vw,290px)!important;min-width:0!important;background:var(--background-secondary,#1d1b20)!important;box-shadow:-6px 0 24px rgba(0,0,0,.6)!important}',
 
     /* Настройки Discord и модальные окна на телефоне */
+    'html[data-wd-platform="android"] [role="dialog"]:has([data-settings-sidebar-item]){width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important;margin:0!important}',
+    'html[data-wd-platform="android"] [data-wd-mob-settings-split="1"]{display:flex!important;flex-direction:column!important;width:100%!important;height:100%!important;max-width:100vw!important}',
+    'html[data-wd-platform="android"] [data-wd-mob-settings-side="1"]{width:100%!important;min-width:0!important;max-width:100%!important;flex:0 0 auto!important;max-height:30dvh!important;overflow-y:auto!important;border-inline-end:none!important;border-bottom:1px solid rgba(255,255,255,.1)!important}',
+    'html[data-wd-platform="android"] [data-wd-mob-settings-panel="1"]{width:100%!important;min-width:0!important;max-width:100%!important;flex:1 1 auto!important;min-height:0!important}',
     'html[data-wd-platform="android"] [class*="standardSidebarView_"]{flex-direction:column!important}',
     'html[data-wd-platform="android"] [class*="standardSidebarView_"] [class*="sidebarRegion_"]{flex:0 0 auto!important;max-width:100vw!important;max-height:36dvh!important;overflow-y:auto!important;justify-content:flex-start!important;border-bottom:1px solid rgba(255,255,255,.08)}',
     'html[data-wd-platform="android"] [class*="standardSidebarView_"] [class*="sidebar_"]{width:100%!important;padding:10px!important}',
@@ -129,6 +133,28 @@
 
     if (hasHeaderBtn) document.documentElement.dataset.wdMobToolbar = '1';
     else delete document.documentElement.dataset.wdMobToolbar;
+
+    // Размечаем сплит-контейнер актуальной модалки настроек Discord 2026 для вертикального адаптива
+    var sideItem = document.querySelector('[data-settings-sidebar-item]');
+    var anchorItem = document.querySelector('[data-nav-anchor-key]');
+    if (sideItem && anchorItem) {
+      var sideAncestors = [];
+      for (var s = sideItem.parentElement; s && s !== document.body; s = s.parentElement) sideAncestors.push(s);
+      for (var a = anchorItem.parentElement; a && a !== document.body; a = a.parentElement) {
+        if (sideAncestors.indexOf(a) !== -1) {
+          var sideBranch = sideItem;
+          while (sideBranch && sideBranch.parentElement !== a) sideBranch = sideBranch.parentElement;
+          var panelBranch = anchorItem;
+          while (panelBranch && panelBranch.parentElement !== a) panelBranch = panelBranch.parentElement;
+          if (sideBranch && panelBranch && sideBranch !== panelBranch) {
+            a.setAttribute('data-wd-mob-settings-split', '1');
+            sideBranch.setAttribute('data-wd-mob-settings-side', '1');
+            panelBranch.setAttribute('data-wd-mob-settings-panel', '1');
+          }
+          break;
+        }
+      }
+    }
   }
 
   function schedule() {

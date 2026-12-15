@@ -421,6 +421,7 @@
 
   function processProfile(root) {
     if (root.dataset.wdProfile || root.classList.contains('wd-ms-backdrop')) return;
+    if (root.querySelector('[data-settings-sidebar-item], [class*="standardSidebarView_"]')) return;
     var hasAvatar = root.querySelector('img[src*="/avatars/"], img[src*="/assets/"], [class*="avatar_"]');
     var nickEl = null;
     for (var i = 0; i < NICK_SELECTORS.length && !nickEl; i++) {

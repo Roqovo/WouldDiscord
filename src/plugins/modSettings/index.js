@@ -48,12 +48,25 @@
   var styleEl = null;
   var fabEl = null;
   var modalEl = null;
+  var inlineWrap = null;
+  var inlinePanel = null;
   var observer = null;
   var colorTimer = null;
 
   var CSS = [
-    '.wd-ms-nav-item{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;margin:2px 0;border-radius:6px;cursor:pointer;font-size:14px;font-weight:500;color:var(--interactive-normal,#b5bac1);transition:background .12s,color .12s}',
-    '.wd-ms-nav-item:hover,.wd-ms-nav-item:focus-visible{background:var(--background-modifier-hover,rgba(255,255,255,.06));color:var(--interactive-hover,#dbdee1);outline:2px solid #8dd1b0;outline-offset:-2px}',
+    '.wd-ms-nav-block{margin:4px 0 10px 0;padding:0 4px 10px 4px;border-bottom:1px solid rgba(255,255,255,.08)}',
+    '.wd-ms-nav-hdr{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted,#949ba4);padding:4px 8px 6px}',
+    '.wd-ms-nav-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:2px 0;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;color:var(--interactive-hover,#eef3f0);background:rgba(141,209,176,.08);border:1px solid rgba(141,209,176,.22);transition:background .12s,border-color .12s,color .12s}',
+    '.wd-ms-nav-item:hover,.wd-ms-nav-item:focus-visible{background:rgba(141,209,176,.16);border-color:#8dd1b0;color:#fff;outline:none}',
+    '.wd-ms-nav-item.wd-active{background:rgba(141,209,176,.22);border-color:#8dd1b0;color:#fff}',
+    '.wd-ms-inline-wrap{padding:18px 20px 44px;max-width:740px;width:100%;box-sizing:border-box;color:var(--text-normal,#eef3f0);font-family:var(--font-primary,"Segoe UI",sans-serif)}',
+    'html[data-wd-platform="android"] .wd-ms-inline-wrap{padding:12px 12px 36px}',
+    '.wd-ms-native-hidden{display:none!important}',
+    '.wd-ms-tabs{position:sticky;top:0;z-index:5;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:6px 0 10px;margin:0 0 12px 0;background:var(--background-primary,var(--background-secondary,#181e1b));border-bottom:1px solid rgba(255,255,255,.08)}',
+    '.wd-ms-tab{all:unset;box-sizing:border-box;flex:0 0 auto;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-muted,#b5bac1);font-size:12px;font-weight:600;cursor:pointer;transition:background .12s,color .12s,border-color .12s}',
+    '.wd-ms-tab:hover,.wd-ms-tab.wd-active{background:#8dd1b0;color:#0b2017;border-color:#8dd1b0}',
+    '.wd-ms-sec{scroll-margin-top:52px;margin-bottom:14px;padding:12px 14px;border-radius:10px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.06);transition:border-color .2s}',
+    '.wd-ms-sec.wd-sec-focus{border-color:rgba(141,209,176,.55)}',
     '.wd-ms-fab{position:fixed;bottom:62px;left:12px;z-index:9000;height:30px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:#181e1b;color:#eef3f0;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:border-color .15s}',
     'html[data-wd-platform="android"] .wd-ms-fab{top:10px;right:10px;bottom:auto;left:auto;height:32px;border-radius:999px;background:rgba(24,30,27,.88);backdrop-filter:blur(8px)}',
     'html[data-wd-platform="android"][data-wd-mob-toolbar="1"] .wd-ms-fab{display:none!important}',
@@ -66,7 +79,6 @@
     '.wd-ms-title{margin:0;font-size:17px;font-weight:700}',
     '.wd-ms-close{background:rgba(255,255,255,.08);color:inherit;border:none;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:15px}',
     '.wd-ms-close:hover,.wd-ms-close:focus-visible{background:rgba(255,255,255,.16);outline:2px solid #8dd1b0}',
-    '.wd-ms-sec{margin-bottom:14px;padding:12px 14px;border-radius:10px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.06)}',
     '.wd-ms-sec h3{margin:0 0 10px 0;font-size:13px;font-weight:600;color:#8dd1b0}',
     '.wd-ms-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;font-size:13px}',
     '.wd-ms-row select,.wd-ms-row input[type=text],.wd-ms-row input[type=password],.wd-ms-input{background:#101412;color:#eef3f0;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:6px 9px;font-size:13px}',
@@ -104,8 +116,26 @@
     }
   }
 
-  async function openModal() {
-    closeModal();
+  function closeInlineSettings() {
+    if (colorTimer) { clearTimeout(colorTimer); colorTimer = null; }
+    if (inlineWrap) {
+      inlineWrap.remove();
+      inlineWrap = null;
+    }
+    if (inlinePanel) {
+      Array.prototype.slice.call(inlinePanel.children).forEach(function (ch) {
+        ch.classList.remove('wd-ms-native-hidden');
+      });
+      inlinePanel = null;
+    }
+    document.querySelectorAll('[data-wd-settings-btn]').forEach(function (el) {
+      el.classList.remove('wd-active');
+    });
+  }
+
+  async function renderSettingsBox(box, opts) {
+    opts = opts || {};
+    var isInline = Boolean(opts.inline);
     var ps = getPS();
     var cfg = ps ? ps.getConfig() : { enabled: true, showRegDate: true, badgeDefs: [], users: {} };
     var myId = ps && typeof ps.getMyId === 'function' ? ps.getMyId() : null;
@@ -127,15 +157,6 @@
         if (typeof wd.getOwnerState === 'function') ownerState = await wd.getOwnerState(myId);
       }
     } catch (e) {}
-
-    modalEl = document.createElement('div');
-    modalEl.className = 'wd-ms-backdrop';
-    modalEl.addEventListener('click', function (e) {
-      if (e.target === modalEl) closeModal();
-    });
-
-    var box = document.createElement('div');
-    box.className = 'wd-ms-modal';
 
     var themeOptions = THEMES.map(function (t) {
       return '<option value="' + t.id + '"' + (currentTheme() === t.id ? ' selected' : '') + '>' + escHtml(t.label) + '</option>';
@@ -180,7 +201,7 @@
       var statusColor = voiceStatus.active ? '#8dd1b0' : voiceStatus.lastError ? '#f08080' : '#f4c974';
 
       voiceSecHtml =
-        '<div class="wd-ms-sec">' +
+        '<div class="wd-ms-sec" data-wd-sec="voice">' +
           '<h3>Голосовые каналы (без VPN)</h3>' +
           '<div class="wd-ms-row"><span>Статус обхода UDP</span><strong id="wdVoiceState" style="color:' + statusColor + '">' + escHtml(statusText) + '</strong></div>' +
           '<div class="wd-ms-row"><span>Стратегия</span><select id="wdVoiceStrat">' + stratOpts + '</select></div>' +
@@ -199,43 +220,60 @@
       ? '<button id="wdOwnerBtn" type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm" title="' + ownerBtnTitle + '">' + ownerBtnLabel + '</button>'
       : '';
 
+    var tabsHtml =
+      '<div class="wd-ms-tabs" role="tablist">' +
+        '<button type="button" class="wd-ms-tab wd-active" data-wd-tab="all">Всё</button>' +
+        (voiceStatus ? '<button type="button" class="wd-ms-tab" data-wd-tab="voice">Голос и сеть</button>' : '') +
+        '<button type="button" class="wd-ms-tab" data-wd-tab="theme">Оформление</button>' +
+        '<button type="button" class="wd-ms-tab" data-wd-tab="profile">Профиль</button>' +
+        '<button type="button" class="wd-ms-tab" data-wd-tab="nick">Никнейм</button>' +
+        '<button type="button" class="wd-ms-tab" data-wd-tab="badges">Значки</button>' +
+      '</div>';
+
+    var headActionHtml = isInline
+      ? '<button class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm wd-ms-close" title="Назад к Discord">Назад</button>'
+      : '<button class="wd-ms-close" title="Закрыть">✕</button>';
+
     box.innerHTML =
       '<div class="wd-ms-head">' +
         '<h2 class="wd-ms-title">Would Discord</h2>' +
-        '<button class="wd-ms-close" title="Закрыть">✕</button>' +
+        headActionHtml +
       '</div>' +
+      tabsHtml +
       voiceSecHtml +
-      '<div class="wd-ms-sec">' +
+      '<div class="wd-ms-sec" data-wd-sec="theme">' +
         '<h3>Оформление</h3>' +
         '<div class="wd-ms-row"><span>Тема интерфейса</span><select id="wdThemeSel">' + themeOptions + '</select></div>' +
       '</div>' +
-      '<div class="wd-ms-sec">' +
+      '<div class="wd-ms-sec" data-wd-sec="profile">' +
         '<h3>Профиль и аватар</h3>' +
         '<div class="wd-ms-row"><span>Включить стилизацию профиля</span><input id="wdProfEnabled" type="checkbox"' + (cfg.enabled !== false ? ' checked' : '') + '></div>' +
         '<div class="wd-ms-row"><span>Дата регистрации (Snowflake ID)</span><input id="wdRegDate" type="checkbox"' + (cfg.showRegDate !== false ? ' checked' : '') + '></div>' +
         '<div class="wd-ms-row"><span>Форма аватара</span><select id="wdShapeSel">' + shapeOptions + '</select></div>' +
         '<div class="wd-ms-row"><span>Рамка аватара</span><select id="wdFrameSel">' + frameOptions + '</select></div>' +
-        veteranToggleHtml +
-        '<div style="margin-top:8px;font-size:12px;color:var(--text-muted,#98a69e)">Твои значки в профиле:</div>' +
-        '<div class="wd-ms-badges">' + badgesHtml + '</div>' +
       '</div>' +
-      '<div class="wd-ms-sec">' +
+      '<div class="wd-ms-sec" data-wd-sec="nick">' +
         '<h3>Никнейм</h3>' +
         '<div class="wd-ms-row"><span>Шрифт ника</span><select id="wdFontSel">' + fontOptions + '</select></div>' +
         '<div class="wd-ms-row"><span>Градиент (цвет 1 / цвет 2)</span><div style="display:flex;gap:8px;align-items:center"><input id="wdGrad1" type="color" value="' + escHtml(me.nick.gradient[0]) + '"><input id="wdGrad2" type="color" value="' + escHtml(me.nick.gradient[1]) + '"></div></div>' +
         '<div class="wd-ms-row"><span>Анимация перелива градиента</span><input id="wdGradAnim" type="checkbox"' + (me.nick.animate ? ' checked' : '') + '></div>' +
+      '</div>' +
+      '<div class="wd-ms-sec" data-wd-sec="badges">' +
+        '<h3>Значки профиля</h3>' +
+        veteranToggleHtml +
+        '<div class="wd-ms-badges">' + badgesHtml + '</div>' +
       '</div>' +
       '<div class="wd-ms-foot">' +
         '<span>' + (proxyPort ? 'TLS+DoH порт ' + proxyPort : (wd && wd.platform === 'android' ? 'Android Мод' : 'Хоткей: Ctrl+Shift+M')) + '</span>' +
         '<div style="display:flex;gap:8px;align-items:center">' +
           ownerBtnHtml +
           '<button id="wdResetBtn" type="button" class="wd-ms-btn wd-ms-btn-sec">Сбросить</button>' +
-          '<button id="wdDoneBtn" type="button" class="wd-ms-btn wd-ms-btn-pri">Готово</button>' +
+          (isInline ? '' : '<button id="wdDoneBtn" type="button" class="wd-ms-btn wd-ms-btn-pri">Готово</button>') +
         '</div>' +
       '</div>';
 
-    modalEl.appendChild(box);
-    document.body.appendChild(modalEl);
+    var refreshView = opts.onRefresh || openModal;
+    var doneAction = opts.onClose || closeModal;
 
     function applyChanges() {
       var p = getPS();
@@ -273,15 +311,35 @@
       p.setConfig(updated);
     }
 
-    box.querySelector('.wd-ms-close').addEventListener('click', closeModal);
-    box.querySelector('#wdDoneBtn').addEventListener('click', closeModal);
+    box.querySelectorAll('[data-wd-tab]').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var key = tab.getAttribute('data-wd-tab');
+        box.querySelectorAll('[data-wd-tab]').forEach(function (t) { t.classList.remove('wd-active'); });
+        tab.classList.add('wd-active');
+        box.querySelectorAll('.wd-ms-sec').forEach(function (s) { s.classList.remove('wd-sec-focus'); });
+        if (key === 'all') {
+          var first = box.querySelector('.wd-ms-tabs');
+          if (first) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        var targetSec = box.querySelector('[data-wd-sec="' + key + '"]');
+        if (targetSec) {
+          targetSec.classList.add('wd-sec-focus');
+          targetSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    });
+
+    box.querySelector('.wd-ms-close').addEventListener('click', doneAction);
+    var doneBtn = box.querySelector('#wdDoneBtn');
+    if (doneBtn) doneBtn.addEventListener('click', doneAction);
     var ownerBtn = box.querySelector('#wdOwnerBtn');
     if (ownerBtn) ownerBtn.addEventListener('click', openOwnerPanel);
     box.querySelector('#wdResetBtn').addEventListener('click', function () {
       try { localStorage.removeItem('wd.profileStyle.config'); localStorage.removeItem('wd.theme'); } catch (e) {}
       var p = getPS();
       if (p) { p.setTheme('material3'); p.stop(); p.start(); }
-      openModal();
+      refreshView();
     });
 
     box.querySelectorAll('select:not(#wdVoiceStrat), input[type=checkbox]').forEach(function (el) {
@@ -303,7 +361,7 @@
         if (stateEl) stateEl.textContent = 'Переключаю стратегию...';
         try {
           await window.WouldDiscord.enableVoice(voiceStratSel.value);
-          openModal();
+          refreshView();
         } catch (err) {
           if (stateEl) {
             stateEl.style.color = '#f08080';
@@ -327,7 +385,7 @@
             if (stateEl) stateEl.textContent = 'Запуск winws2...';
             await window.WouldDiscord.enableVoice(stratSel ? stratSel.value : undefined);
           }
-          openModal();
+          refreshView();
         } catch (err) {
           if (stateEl) {
             stateEl.style.color = '#f08080';
@@ -337,6 +395,65 @@
         }
       });
     }
+  }
+
+  async function openModal() {
+    closeModal();
+    closeInlineSettings();
+    modalEl = document.createElement('div');
+    modalEl.className = 'wd-ms-backdrop';
+    modalEl.addEventListener('click', function (e) {
+      if (e.target === modalEl) closeModal();
+    });
+    var box = document.createElement('div');
+    box.className = 'wd-ms-modal';
+    modalEl.appendChild(box);
+    document.body.appendChild(modalEl);
+    await renderSettingsBox(box, { inline: false, onRefresh: openModal, onClose: closeModal });
+  }
+
+  function findSettingsPanelContainer(settingsRoot) {
+    var anchor = settingsRoot.querySelector('[data-nav-anchor-key], [class*="contentColumn_"], [class*="contentRegion_"]');
+    if (!anchor) return null;
+    var cur = anchor;
+    var best = null;
+    while (cur && cur !== settingsRoot && cur !== document.body) {
+      if (cur.querySelector('[data-settings-sidebar-item], [data-wd-settings-block]')) break;
+      var ov = getComputedStyle(cur).overflowY;
+      if (ov === 'auto' || ov === 'scroll') {
+        best = cur;
+        break;
+      }
+      best = cur;
+      cur = cur.parentElement;
+    }
+    return best || anchor.parentElement;
+  }
+
+  async function openInlineSettings(settingsRoot) {
+    closeModal();
+    var root = settingsRoot || document.querySelector('[role="dialog"]:has([data-settings-sidebar-item]), [class*="standardSidebarView_"]') || document.body;
+    var panel = findSettingsPanelContainer(root);
+    if (!panel) {
+      return openModal();
+    }
+    closeInlineSettings();
+    inlinePanel = panel;
+    Array.prototype.slice.call(panel.children).forEach(function (ch) {
+      if (!ch.classList.contains('wd-ms-inline-wrap')) ch.classList.add('wd-ms-native-hidden');
+    });
+    inlineWrap = document.createElement('div');
+    inlineWrap.className = 'wd-ms-inline-wrap';
+    panel.insertBefore(inlineWrap, panel.firstChild);
+    panel.scrollTop = 0;
+    document.querySelectorAll('[data-wd-settings-btn]').forEach(function (el) {
+      el.classList.add('wd-active');
+    });
+    await renderSettingsBox(inlineWrap, {
+      inline: true,
+      onRefresh: function () { openInlineSettings(root); },
+      onClose: closeInlineSettings
+    });
   }
 
   /* ---------- Отдельная Панель владельца (только для тебя) ---------- */
@@ -682,21 +799,72 @@
     });
   }
 
+  function makeSettingsBlock(settingsRoot) {
+    var wrap = document.createElement('div');
+    wrap.className = 'wd-ms-nav-block';
+    wrap.setAttribute('data-wd-settings-block', '1');
+
+    var hdr = document.createElement('div');
+    hdr.className = 'wd-ms-nav-hdr';
+    hdr.textContent = 'Would Discord';
+    wrap.appendChild(hdr);
+
+    var item = document.createElement('div');
+    item.className = 'wd-ms-nav-item';
+    item.setAttribute('role', 'button');
+    item.setAttribute('tabindex', '0');
+    item.setAttribute('data-wd-settings-btn', '1');
+    item.innerHTML = '<span>⚙ Меню мода</span>';
+    var onActivate = function (e) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      openInlineSettings(settingsRoot);
+    };
+    item.addEventListener('click', onActivate);
+    item.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') onActivate(e);
+    });
+    wrap.appendChild(item);
+    return wrap;
+  }
+
   function injectIntoSettingsSidebar() {
+    // 1. Актуальная модалка настроек Discord 2026 ([data-settings-sidebar-item])
+    var firstItem = document.querySelector('[data-settings-sidebar-item]');
+    if (firstItem) {
+      var dialog = firstItem.closest('[role="dialog"], [class*="layer_"], [class*="standardSidebarView_"]') || document.body;
+      if (!dialog.querySelector('[data-wd-settings-block]')) {
+        var cur = firstItem.parentElement;
+        var sideScroller = null;
+        while (cur && cur !== dialog && cur !== document.body) {
+          if (cur.querySelector('[data-nav-anchor-key]')) break;
+          var ov = getComputedStyle(cur).overflowY;
+          if (ov === 'auto' || ov === 'scroll') { sideScroller = cur; break; }
+          sideScroller = cur;
+          cur = cur.parentElement;
+        }
+        var targetList = sideScroller || firstItem.parentElement;
+        if (targetList) {
+          var firstChild = targetList.firstElementChild;
+          var afterSearch = (firstChild && firstChild.querySelector('input')) ? firstChild.nextSibling : firstChild;
+          targetList.insertBefore(makeSettingsBlock(dialog), afterSearch);
+        }
+      }
+      if (!dialog.dataset.wdNavListener) {
+        dialog.dataset.wdNavListener = '1';
+        dialog.addEventListener('click', function (e) {
+          if (e.target && typeof e.target.closest === 'function' && e.target.closest('[data-settings-sidebar-item]')) {
+            closeInlineSettings();
+          }
+        }, true);
+      }
+    }
+
+    // 2. Запасной вариант для классического таб-листа настроек
     var sidebars = document.querySelectorAll('[class*="standardSidebarView_"] [role="tablist"], nav[aria-label*="Settings" i] [role="tablist"]');
     sidebars.forEach(function (tablist) {
-      if (tablist.querySelector('[data-wd-settings-btn]')) return;
-      var item = document.createElement('div');
-      item.className = 'wd-ms-nav-item';
-      item.setAttribute('role', 'button');
-      item.setAttribute('tabindex', '0');
-      item.setAttribute('data-wd-settings-btn', '1');
-      item.innerHTML = '<span>Would Discord</span>';
-      item.addEventListener('click', openModal);
-      item.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') openModal();
-      });
-      tablist.insertBefore(item, tablist.firstChild);
+      if (tablist.querySelector('[data-wd-settings-block]') || tablist.closest('[data-wd-settings-block]')) return;
+      var root = tablist.closest('[class*="standardSidebarView_"], [role="dialog"]') || document.body;
+      tablist.insertBefore(makeSettingsBlock(root), tablist.firstChild);
     });
   }
 
@@ -705,6 +873,8 @@
       e.preventDefault();
       e.stopPropagation();
       if (modalEl) closeModal();
+      else if (inlineWrap) closeInlineSettings();
+      else if (document.querySelector('[data-settings-sidebar-item]')) openInlineSettings();
       else openModal();
     } else if (e.ctrlKey && e.shiftKey && (e.key === 'A' || e.key === 'a' || e.code === 'KeyA')) {
       e.preventDefault();
@@ -729,7 +899,10 @@
       fabEl.className = 'wd-ms-fab';
       fabEl.title = 'Настройки Would Discord (Ctrl+Shift+M)';
       fabEl.innerHTML = '<span>⚙</span><span>Would Mod</span>';
-      fabEl.addEventListener('click', openModal);
+      fabEl.addEventListener('click', function () {
+        if (document.querySelector('[data-settings-sidebar-item]')) openInlineSettings();
+        else openModal();
+      });
       document.body.appendChild(fabEl);
     }
     injectIntoSettingsSidebar();
@@ -740,14 +913,24 @@
 
   function stop() {
     closeModal();
+    closeInlineSettings();
     if (observer) { observer.disconnect(); observer = null; }
     if (fabEl) { fabEl.remove(); fabEl = null; }
     if (styleEl) { styleEl.remove(); styleEl = null; }
-    document.querySelectorAll('[data-wd-settings-btn]').forEach(function (el) { el.remove(); });
+    document.querySelectorAll('[data-wd-settings-block], [data-wd-settings-btn]').forEach(function (el) { el.remove(); });
     window.removeEventListener('keydown', onKeyDown, true);
   }
 
-  window.__wdModSettings = { running: true, start: start, stop: stop, open: openModal, openOwner: openOwnerPanel };
+  window.__wdModSettings = {
+    running: true,
+    start: start,
+    stop: stop,
+    open: function () {
+      if (document.querySelector('[data-settings-sidebar-item]')) return openInlineSettings();
+      return openModal();
+    },
+    openOwner: openOwnerPanel
+  };
 
   if (document.body) start();
   else document.addEventListener('DOMContentLoaded', start, { once: true });

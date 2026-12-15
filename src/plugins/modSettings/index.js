@@ -195,7 +195,7 @@
       '</div>' +
       voiceSecHtml +
       '<div class="wd-ms-sec">' +
-        '<h3>Оформление (MargyT Looks)</h3>' +
+        '<h3>Оформление</h3>' +
         '<div class="wd-ms-row"><span>Тема интерфейса</span><select id="wdThemeSel">' + themeOptions + '</select></div>' +
       '</div>' +
       '<div class="wd-ms-sec">' +

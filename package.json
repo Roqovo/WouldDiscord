@@ -1,7 +1,7 @@
 {
   "name": "would-discord",
-  "version": "0.1.0",
-  "description": "Standalone Discord client with built-in No-VPN bypass & MargyT-inspired mods (no admin panel)",
+  "version": "0.2.0",
+  "description": "Standalone Discord client for Windows & Android with built-in DoH/TLS-Split networking, themes, and profile styles",
   "main": "src/electron/main.mjs",
   "private": true,
   "scripts": {
@@ -11,7 +11,7 @@
     "check-network": "node src/launcher/launcher.mjs --dry-run",
     "test:network": "node tests/network.test.mjs",
     "typecheck": "tsc --noEmit",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis --publish never"
   },
   "build": {
     "appId": "xyz.would.discord",

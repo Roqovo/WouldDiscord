@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.WouldDiscord" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">#111513</item>
+        <item name="android:statusBarColor">#111513</item>
+        <item name="android:navigationBarColor">#111513</item>
+    </style>
+</resources>

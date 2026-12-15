@@ -1,7 +1,7 @@
 import { CountryPreset, CustomBadge, ExperimentOverride, ThemePresetId } from "./types";
 
 /**
- * Region presets adapted from MargyT's country list for Discord client spoofing
+ * Region presets for Discord client spoofing
  * (locale headers, Intl timezone/locale, and preferred voice/RTC region).
  */
 export const COUNTRY_PRESETS: CountryPreset[] = [

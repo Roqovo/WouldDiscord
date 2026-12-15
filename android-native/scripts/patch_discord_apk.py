@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+
+from PIL import Image
+
+ANDROID_NS = "http://schemas.android.com/apk/res/android"
+ET.register_namespace("android", ANDROID_NS)
+
+
+def run(cmd):
+    print("+", " ".join(str(c) for c in cmd), flush=True)
+    subprocess.run(cmd, check=True)
+
+
+def ensure_perm(manifest_root, perm_name):
+    for el in manifest_root.findall("uses-permission"):
+        if el.get(f"{{{ANDROID_NS}}}name") == perm_name:
+            return
+    el = ET.Element("uses-permission")
+    el.set(f"{{{ANDROID_NS}}}name", perm_name)
+    manifest_root.insert(0, el)
+
+
+def patch_manifest(manifest_path: Path):
+    tree = ET.parse(manifest_path)
+    root = tree.getroot()
+
+    ensure_perm(root, "android.permission.FOREGROUND_SERVICE")
+    ensure_perm(root, "android.permission.FOREGROUND_SERVICE_SPECIAL_USE")
+    ensure_perm(root, "android.permission.POST_NOTIFICATIONS")
+
+    app = root.find("application")
+    if app is None:
+        raise RuntimeError("No <application> tag in AndroidManifest.xml")
+
+    svc_name = "io.github.dovecoteescapee.byedpi.services.WouldVpnService"
+    if not any(s.get(f"{{{ANDROID_NS}}}name") == svc_name for s in app.findall("service")):
+        svc = ET.Element("service")
+        svc.set(f"{{{ANDROID_NS}}}name", svc_name)
+        svc.set(f"{{{ANDROID_NS}}}exported", "false")
+        svc.set(f"{{{ANDROID_NS}}}permission", "android.permission.BIND_VPN_SERVICE")
+        svc.set(f"{{{ANDROID_NS}}}foregroundServiceType", "specialUse")
+        inf = ET.SubElement(svc, "intent-filter")
+        act = ET.SubElement(inf, "action")
+        act.set(f"{{{ANDROID_NS}}}name", "android.net.VpnService")
+        app.append(svc)
+
+    act_name = "io.github.dovecoteescapee.byedpi.services.VpnPermissionActivity"
+    if not any(a.get(f"{{{ANDROID_NS}}}name") == act_name for a in app.findall("activity")):
+        act = ET.Element("activity")
+        act.set(f"{{{ANDROID_NS}}}name", act_name)
+        act.set(f"{{{ANDROID_NS}}}exported", "false")
+        act.set(f"{{{ANDROID_NS}}}theme", "@android:style/Theme.Translucent.NoTitleBar")
+        app.append(act)
+
+    tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+
+
+def replace_icons(dec_dir: Path, icon_png: Path):
+    if not icon_png.exists():
+        return
+    src = Image.open(icon_png).convert("RGBA")
+    replaced = 0
+    for png in dec_dir.rglob("ic_launcher*.png"):
+        try:
+            with Image.open(png) as cur:
+                size = cur.size
+            resized = src.resize(size, Image.Resampling.LANCZOS)
+            resized.save(png, format="PNG")
+            replaced += 1
+        except Exception as e:
+            print(f"Warn: failed to replace {png}: {e}")
+    print(f"Replaced {replaced} launcher PNG icons")
+
+
+def inject_byedpi_libs(dec_dir: Path, byedpi_apk: Path):
+    lib_root = dec_dir / "root" / "lib"
+    existing_abis = [d.name for d in lib_root.iterdir() if d.is_dir()] if lib_root.exists() else ["arm64-v8a"]
+    print("Target ABIs in APK:", existing_abis)
+    with zipfile.ZipFile(byedpi_apk, "r") as zf:
+        for abi in existing_abis:
+            for so in ("libbyedpi.so", "libhev-socks5-tunnel.so"):
+                arc = f"lib/{abi}/{so}"
+                if arc in zf.namelist():
+                    out_path = lib_root / abi / so
+                    out_path.parent.mkdir(parents=True, exist_ok=True)
+                    out_path.write_bytes(zf.read(arc))
+                    print(f"Injected {arc}")
+
+
+def append_dex_to_apk(apk_path: Path, extra_dex: Path):
+    with zipfile.ZipFile(apk_path, "r") as zin:
+        names = zin.namelist()
+    max_idx = 1
+    for n in names:
+        m = re.fullmatch(r"classes(\d*)\.dex", n)
+        if m:
+            idx = int(m.group(1)) if m.group(1) else 1
+            if idx > max_idx:
+                max_idx = idx
+    next_dex = f"classes{max_idx + 1}.dex"
+    with zipfile.ZipFile(apk_path, "a", compression=zipfile.ZIP_DEFLATED) as zout:
+        zout.write(extra_dex, next_dex)
+    print(f"Appended {extra_dex.name} as {next_dex}")
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--discord-input", required=True)
+    p.add_argument("--apkeditor", required=True)
+    p.add_argument("--lspatch", required=True)
+    p.add_argument("--revenge-apk", required=True)
+    p.add_argument("--would-xposed", required=True)
+    p.add_argument("--byedpi-apk", required=True)
+    p.add_argument("--vpn-dex", required=True)
+    p.add_argument("--icon-png", required=True)
+    p.add_argument("--output-apk", required=True)
+    args = p.parse_args()
+
+    work = Path("work_patch").resolve()
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+
+    discord_in = Path(args.discord_input).resolve()
+    merged_apk = work / "discord-merged.apk"
+    if discord_in.suffix.lower() in (".xapk", ".apkm", ".apks"):
+        run(["java", "-Xmx4g", "-jar", args.apkeditor, "m", "-i", str(discord_in), "-o", str(merged_apk)])
+    else:
+        shutil.copy2(discord_in, merged_apk)
+
+    dec_dir = work / "dec"
+    run(["java", "-Xmx4g", "-jar", args.apkeditor, "d", "-t", "xml", "-i", str(merged_apk), "-o", str(dec_dir)])
+
+    patch_manifest(dec_dir / "AndroidManifest.xml")
+    replace_icons(dec_dir, Path(args.icon_png).resolve())
+    inject_byedpi_libs(dec_dir, Path(args.byedpi_apk).resolve())
+
+    edited_apk = work / "discord-edited.apk"
+    run(["java", "-Xmx4g", "-jar", args.apkeditor, "b", "-i", str(dec_dir), "-o", str(edited_apk)])
+    append_dex_to_apk(edited_apk, Path(args.vpn_dex).resolve())
+
+    lsp_out = work / "lspatch_out"
+    lsp_out.mkdir(parents=True, exist_ok=True)
+    run([
+        "java", "-Xmx4g", "-jar", args.lspatch,
+        str(edited_apk),
+        "-f",
+        "-l", "2",
+        "-m", str(Path(args.revenge_apk).resolve()),
+        "-m", str(Path(args.would_xposed).resolve()),
+        "-o", str(lsp_out)
+    ])
+
+    apks = list(lsp_out.glob("*.apk"))
+    if not apks:
+        raise RuntimeError("LSPatch produced no APK output")
+    shutil.copy2(apks[0], Path(args.output_apk).resolve())
+    print("Final patched APK:", args.output_apk, Path(args.output_apk).stat().st_size, "bytes")
+
+
+if __name__ == "__main__":
+    main()

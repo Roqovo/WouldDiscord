@@ -54,14 +54,17 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Sync assets to Android
-        run: node scripts/sync-android-assets.mjs
-
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Setup Python and Pillow
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
 
       - name: Setup Android SDK 35
         run: |
@@ -77,14 +80,51 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
-      - name: Build Android APK
-        working-directory: android
-        run: gradle assembleRelease
+      - name: Build would-vpn.dex
+        run: |
+          ANDROID_JAR="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platforms/android-35/android.jar"
+          D8_BIN="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0/d8"
+          mkdir -p build_vpn/classes build_vpn/dex
+          javac -source 11 -target 11 -bootclasspath "$ANDROID_JAR" -d build_vpn/classes $(find android-native/vpn-dex/src -name "*.java")
+          "$D8_BIN" --min-api 26 --lib "$ANDROID_JAR" --output build_vpn/dex $(find build_vpn/classes -name "*.class")
 
-      - name: Rename APK for release
+      - name: Build would-xposed.apk
+        run: |
+          ANDROID_JAR="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platforms/android-35/android.jar"
+          mkdir -p build_stubs/classes android-native/xposed-module/app/libs
+          javac -source 11 -target 11 -bootclasspath "$ANDROID_JAR" -d build_stubs/classes $(find android-native/xposed-module/stubs-src -name "*.java")
+          jar cf android-native/xposed-module/app/libs/xposed-stubs.jar -C build_stubs/classes .
+          cd android-native/xposed-module
+          gradle assembleRelease
+
+      - name: Download patching tools and official Discord base
+        run: |
+          mkdir -p tools
+          curl -fsSL -o tools/apkeep "https://github.com/EFForg/apkeep/releases/download/1.1.0/apkeep-x86_64-unknown-linux-gnu"
+          chmod +x tools/apkeep
+          curl -fsSL -o tools/APKEditor.jar "https://github.com/REAndroid/APKEditor/releases/download/V1.4.9/APKEditor-1.4.9.jar"
+          curl -fsSL -o tools/lspatch.jar "https://github.com/JingMatrix/LSPatch/releases/download/v1.2/lspatch-v1.2-487-release.jar"
+          curl -fsSL -o tools/revenge-xposed.apk "https://github.com/revenge-mod/revenge-xposed/releases/download/1904/app-release.apk"
+          curl -fsSL -o tools/byedpi.apk "https://github.com/dovecoteescapee/ByeDPIAndroid/releases/download/v1.2.0/byedpi-1.2.0.apk"
+          ./tools/apkeep -a com.discord -d apk-pure -o "acknowledge_dangers=true,arch=arm64-v8a" tools/
+
+      - name: Patch native Discord APK with Revenge + ByeDPI VpnService
         run: |
           TAG_NAME="${GITHUB_REF_NAME#v}"
-          cp android/app/build/outputs/apk/release/app-release.apk "WouldDiscord-${TAG_NAME}.apk"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            TAG_NAME="dev"
+          fi
+          DISCORD_PKG="$(ls tools/com.discord*.xapk tools/com.discord*.apk | head -n 1)"
+          python3 android-native/scripts/patch_discord_apk.py \
+            --discord-input "$DISCORD_PKG" \
+            --apkeditor tools/APKEditor.jar \
+            --lspatch tools/lspatch.jar \
+            --revenge-apk tools/revenge-xposed.apk \
+            --would-xposed android-native/xposed-module/app/build/outputs/apk/release/app-release.apk \
+            --byedpi-apk tools/byedpi.apk \
+            --vpn-dex build_vpn/dex/classes.dex \
+            --icon-png assets/icon.png \
+            --output-apk "WouldDiscord-${TAG_NAME}.apk"
 
       - name: Upload Android artifact
         uses: actions/upload-artifact@v4

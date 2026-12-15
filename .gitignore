@@ -10,3 +10,6 @@ android/.gradle/
 android/build/
 android/app/build/
 android/app/src/main/assets/would/
+android-native/xposed-module/.gradle/
+android-native/xposed-module/app/build/
+android-native/xposed-module/app/libs/

@@ -85,14 +85,14 @@ jobs:
           ANDROID_JAR="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platforms/android-35/android.jar"
           D8_BIN="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0/d8"
           mkdir -p build_vpn/classes build_vpn/dex
-          javac -source 11 -target 11 -bootclasspath "$ANDROID_JAR" -d build_vpn/classes $(find android-native/vpn-dex/src -name "*.java")
+          javac -source 11 -target 11 -cp "$ANDROID_JAR" -d build_vpn/classes $(find android-native/vpn-dex/src -name "*.java")
           "$D8_BIN" --min-api 26 --lib "$ANDROID_JAR" --output build_vpn/dex $(find build_vpn/classes -name "*.class")
 
       - name: Build would-xposed.apk
         run: |
           ANDROID_JAR="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platforms/android-35/android.jar"
           mkdir -p build_stubs/classes android-native/xposed-module/app/libs
-          javac -source 11 -target 11 -bootclasspath "$ANDROID_JAR" -d build_stubs/classes $(find android-native/xposed-module/stubs-src -name "*.java")
+          javac -source 11 -target 11 -cp "$ANDROID_JAR" -d build_stubs/classes $(find android-native/xposed-module/stubs-src -name "*.java")
           jar cf android-native/xposed-module/app/libs/xposed-stubs.jar -C build_stubs/classes .
           cd android-native/xposed-module
           gradle assembleRelease

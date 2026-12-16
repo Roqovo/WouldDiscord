@@ -116,6 +116,9 @@ def append_dex_to_apk(apk_path: Path, extra_dex: Path):
             idx = int(m.group(1)) if m.group(1) else 1
             if idx > max_idx:
                 max_idx = idx
+    if max_idx >= 5:
+        print(f"Found {max_idx} DEX files (would-vpn already present); skipping duplicate append")
+        return
     next_dex = f"classes{max_idx + 1}.dex"
     with zipfile.ZipFile(apk_path, "a", compression=zipfile.ZIP_DEFLATED) as zout:
         zout.write(extra_dex, next_dex)

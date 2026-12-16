@@ -234,9 +234,15 @@ def main():
         store_targets.append("resources.arsc")
     if (repack_dir / "lib").exists():
         store_targets.append("lib")
+    if (repack_dir / "assets" / "lspatch" / "so").exists():
+        store_targets.append("assets/lspatch/so")
     if store_targets:
         subprocess.run(["zip", "-q", "-0", "-r", str(repacked_apk), *store_targets], cwd=str(repack_dir), check=True)
-    subprocess.run(["zip", "-q", "-r", "-u", str(repacked_apk), ".", "-x", "resources.arsc", "lib/*"], cwd=str(repack_dir), check=True)
+    subprocess.run(
+        ["zip", "-q", "-r", "-u", str(repacked_apk), ".", "-x", "resources.arsc", "lib/*", "assets/lspatch/so/*"],
+        cwd=str(repack_dir),
+        check=True
+    )
 
     run([zipalign_bin, "-p", "-f", "4", str(repacked_apk), str(aligned_final_apk)])
     run([

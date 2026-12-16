@@ -56,26 +56,26 @@
   var CSS = [
     '.wd-ms-nav-block{margin:4px 0 10px 0;padding:0 4px 10px 4px;border-bottom:1px solid rgba(255,255,255,.08)}',
     '.wd-ms-nav-hdr{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted,#949ba4);padding:4px 8px 6px}',
-    '.wd-ms-nav-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:2px 0;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;color:var(--interactive-hover,#f5ecee);background:rgba(242,48,68,.09);border:1px solid rgba(242,48,68,.26);transition:background .12s,border-color .12s,color .12s}',
-    '.wd-ms-nav-item:hover,.wd-ms-nav-item:focus-visible{background:rgba(242,48,68,.18);border-color:#f23044;color:#fff;outline:none}',
-    '.wd-ms-nav-item.wd-active{background:rgba(242,48,68,.26);border-color:#f23044;color:#fff}',
+    '.wd-ms-nav-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:2px 0;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;color:var(--interactive-hover,#f5ecee);background:color-mix(in srgb,var(--wd-user-accent,#f23044) 10%,transparent);border:1px solid color-mix(in srgb,var(--wd-user-accent,#f23044) 28%,transparent);transition:background .12s,border-color .12s,color .12s}',
+    '.wd-ms-nav-item:hover,.wd-ms-nav-item:focus-visible{background:color-mix(in srgb,var(--wd-user-accent,#f23044) 18%,transparent);border-color:var(--wd-user-accent,#f23044);color:#fff;outline:none}',
+    '.wd-ms-nav-item.wd-active{background:color-mix(in srgb,var(--wd-user-accent,#f23044) 26%,transparent);border-color:var(--wd-user-accent,#f23044);color:#fff}',
     '.wd-ms-inline-wrap{padding:18px 20px 44px;max-width:740px;width:100%;box-sizing:border-box;color:var(--text-normal,#f5ecee);font-family:var(--font-primary,"Segoe UI",sans-serif)}',
     'html[data-wd-platform="android"] .wd-ms-inline-wrap{padding:12px 12px 36px}',
     '.wd-ms-native-hidden{display:none!important}',
     '.wd-ms-tabs{position:sticky;top:0;z-index:5;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:6px 0 10px;margin:0 0 12px 0;background:var(--background-primary,var(--background-secondary,#181214));border-bottom:1px solid rgba(255,255,255,.08)}',
     '.wd-ms-tab{all:unset;box-sizing:border-box;flex:0 0 auto;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-muted,#b5bac1);font-size:12px;font-weight:600;cursor:pointer;transition:background .12s,color .12s,border-color .12s}',
-    '.wd-ms-tab:hover,.wd-ms-tab.wd-active{background:#f23044;color:#ffffff;border-color:#f23044}',
-    '.wd-ms-sec{scroll-margin-top:52px;margin-bottom:14px;padding:12px 14px;border-radius:10px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.06);transition:border-color .2s}',
-    '.wd-ms-sec.wd-sec-focus{border-color:rgba(242,48,68,.55)}',
+    '.wd-ms-tab:hover,.wd-ms-tab.wd-active{background:var(--wd-user-accent,#f23044);color:var(--wd-on-accent,#ffffff);border-color:var(--wd-user-accent,#f23044)}',
+    '.wd-ms-sec{scroll-margin-top:52px;margin-bottom:14px;padding:12px 14px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07);transition:border-color .2s}',
+    '.wd-ms-sec.wd-sec-focus{border-color:var(--wd-user-accent,#f23044)}',
     '.wd-ms-backdrop{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:20px}',
     'html[data-wd-platform="android"] .wd-ms-backdrop{padding:8px;align-items:flex-end}',
-    '.wd-ms-modal{width:100%;max-width:580px;max-height:86vh;overflow-y:auto;background:var(--background-secondary,#181214);color:var(--text-normal,#f5ecee);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:18px 20px;font-family:var(--font-primary,"Segoe UI",sans-serif)}',
+    '.wd-ms-modal{width:100%;max-width:600px;max-height:86vh;overflow-y:auto;background:var(--background-secondary,#181214);color:var(--text-normal,#f5ecee);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:18px 20px;font-family:var(--font-primary,"Segoe UI",sans-serif)}',
     'html[data-wd-platform="android"] .wd-ms-modal{max-width:100%;max-height:90dvh;border-radius:16px;padding:14px}',
     '.wd-ms-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.08)}',
     '.wd-ms-title{margin:0;font-size:17px;font-weight:700}',
     '.wd-ms-close{background:rgba(255,255,255,.08);color:inherit;border:none;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:15px}',
-    '.wd-ms-close:hover,.wd-ms-close:focus-visible{background:rgba(255,255,255,.16);outline:2px solid #f23044}',
-    '.wd-ms-sec h3{margin:0 0 10px 0;font-size:13px;font-weight:600;color:#ff6b7a}',
+    '.wd-ms-close:hover,.wd-ms-close:focus-visible{background:rgba(255,255,255,.16);outline:2px solid var(--wd-user-accent,#f23044)}',
+    '.wd-ms-sec h3{margin:0 0 10px 0;font-size:13px;font-weight:600;color:color-mix(in srgb,var(--wd-user-accent,#f23044) 75%,#ffffff)}',
     '.wd-ms-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;font-size:13px}',
     '.wd-ms-row select,.wd-ms-row input[type=text],.wd-ms-row input[type=password],.wd-ms-input{background:#140f11;color:#f5ecee;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:6px 9px;font-size:13px}',
     '.wd-ms-row input[type=color]{background:#140f11;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:2px;width:42px;height:30px;cursor:pointer}',
@@ -87,10 +87,25 @@
     '.wd-ms-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,.04);font-size:12px}',
     '.wd-ms-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);font-size:12px;color:var(--text-muted,#b8a9ac)}',
     '.wd-ms-btn{padding:7px 12px;border-radius:8px;border:none;font-weight:600;font-size:13px;cursor:pointer}',
-    '.wd-ms-btn:focus-visible{outline:2px solid #f23044;outline-offset:2px}',
+    '.wd-ms-btn:focus-visible{outline:2px solid var(--wd-user-accent,#f23044);outline-offset:2px}',
     '.wd-ms-btn-sec{background:rgba(255,255,255,.09);color:inherit}',
-    '.wd-ms-btn-pri{background:#f23044;color:#ffffff}',
-    '.wd-ms-btn-sm{padding:5px 9px;font-size:12px}'
+    '.wd-ms-btn-pri{background:var(--wd-user-accent,#f23044);color:var(--wd-on-accent,#ffffff)}',
+    '.wd-ms-btn-sm{padding:5px 9px;font-size:12px}',
+    '.wd-supporter-card{margin-bottom:14px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--wd-user-accent,#f23044) 22%,#1a1114) 0%,rgba(24,18,20,.96) 100%);border:1px solid color-mix(in srgb,var(--wd-user-accent,#f23044) 48%,transparent)}',
+    '.wd-supporter-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}',
+    '.wd-supporter-title{font-size:14px;font-weight:700;color:#fff;display:flex;align-items:center;gap:6px}',
+    '.wd-supporter-pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--wd-user-accent,#f23044) 26%,transparent);color:#ffd54a;border:1px solid rgba(255,213,74,.35)}',
+    '.wd-supporter-desc{font-size:12px;line-height:1.45;color:#e5d8dc;margin-bottom:10px}',
+    '.wd-swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center}',
+    '.wd-swatch{width:22px;height:22px;border-radius:999px;border:2px solid rgba(255,255,255,.22);cursor:pointer;padding:0;transition:transform .12s,border-color .12s}',
+    '.wd-swatch:hover{transform:scale(1.12)}',
+    '.wd-swatch.wd-swatch-act{border-color:#fff;box-shadow:0 0 0 2px var(--wd-user-accent,#f23044)}',
+    '.wd-icon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin-top:8px}',
+    '.wd-icon-card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 6px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);cursor:pointer;font-size:11px;text-align:center;color:#e6dce0;transition:border-color .12s,background .12s}',
+    '.wd-icon-card:hover{background:rgba(255,255,255,.08)}',
+    '.wd-icon-card.wd-icon-act{border-color:var(--wd-user-accent,#f23044);background:color-mix(in srgb,var(--wd-user-accent,#f23044) 16%,transparent);color:#fff;font-weight:600}',
+    '.wd-icon-card img{width:40px;height:40px;border-radius:10px;object-fit:contain}',
+    '.wd-plugin-area{width:100%;min-height:84px;box-sizing:border-box;background:#140f11;color:#f5ecee;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:8px;font-family:Consolas,monospace;font-size:12px;resize:vertical;margin-top:6px}'
   ].join('\n');
 
   function escHtml(s) {
@@ -147,12 +162,14 @@
     var proxyPort = null;
     var voiceStatus = null;
     var ownerState = null;
+    var appIconsData = null;
     var wd = window.WouldDiscord;
     try {
       if (wd) {
         if (typeof wd.getProxyPort === 'function') proxyPort = await wd.getProxyPort();
         if (typeof wd.getVoiceStatus === 'function') voiceStatus = await wd.getVoiceStatus();
         if (typeof wd.getOwnerState === 'function') ownerState = await wd.getOwnerState(myId);
+        if (typeof wd.getAppIcons === 'function') appIconsData = await wd.getAppIcons();
       }
     } catch (e) {}
 
@@ -218,6 +235,77 @@
       ? '<button id="wdOwnerBtn" type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm" title="' + ownerBtnTitle + '">' + ownerBtnLabel + '</button>'
       : '';
 
+    var hasSupporter = Boolean(ps && typeof ps.hasSupporter === 'function' && ps.hasSupporter());
+    var supportUrl = (ps && typeof ps.getSupportUrl === 'function' && ps.getSupportUrl()) || '';
+    var supporterSecHtml =
+      '<div class="wd-supporter-card" data-wd-sec="supporter">' +
+        '<div class="wd-supporter-head">' +
+          '<div class="wd-supporter-title">💎 Значок за поддержку Would Discord</div>' +
+          '<span class="wd-supporter-pill">' + (hasSupporter ? 'АКТИВЕН' : 'От 200 ₽ или 250 ⭐') + '</span>' +
+        '</div>' +
+        '<div class="wd-supporter-desc">' +
+          (hasSupporter
+            ? 'Спасибо за поддержку! Тебе открыты эксклюзивный значок профиля <strong>💎 Поддержавший</strong> (виден всем) и фирменный переливающийся градиент на ник.'
+            : 'Поддержи разработку от <strong>200 ₽</strong> или <strong>250 ⭐ Telegram Stars</strong> — получи эксклюзивный значок профиля <strong>💎 Поддержавший</strong> (виден всем пользователям) и особый переливающийся градиент на ник.') +
+        '</div>' +
+        (hasSupporter
+          ? '<div class="wd-ms-row" style="margin:0"><span>Включить градиент поддержавшего (💎)</span><input id="wdSupporterGrad" type="checkbox"' + (me.supporterGradient ? ' checked' : '') + '></div>'
+          : '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+              '<button id="wdSupportBtn" type="button" class="wd-ms-btn wd-ms-btn-pri wd-ms-btn-sm">' + (supportUrl ? 'Поддержать (от 200 ₽ / 250 ⭐)' : 'Как получить значок (от 200 ₽ / 250 ⭐)') + '</button>' +
+              (myId ? '<button id="wdCopyMyIdSupport" type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm">Скопировать мой ID</button>' : '') +
+              '<span id="wdSupportMsg" style="font-size:12px;color:#ffd54a"></span>' +
+            '</div>') +
+      '</div>';
+
+    var ACCENT_PRESETS = [
+      { hex: '',        title: 'По теме',     bg: 'linear-gradient(135deg,#f23044,#2b2930)' },
+      { hex: '#f23044', title: 'Would Red',   bg: '#f23044' },
+      { hex: '#ff6a3d', title: 'Оранж',       bg: '#ff6a3d' },
+      { hex: '#ffd54a', title: 'Золото',      bg: '#ffd54a' },
+      { hex: '#19e3ff', title: 'Неон Циан',   bg: '#19e3ff' },
+      { hex: '#a855f7', title: 'Аметист',     bg: '#a855f7' },
+      { hex: '#ff3c9e', title: 'Маджента',    bg: '#ff3c9e' }
+    ];
+    var curAccent = cfg.accentColor || '';
+    var accentSwatchesHtml = ACCENT_PRESETS.map(function (sw) {
+      var act = curAccent.toLowerCase() === sw.hex.toLowerCase() ? ' wd-swatch-act' : '';
+      return '<button type="button" class="wd-swatch' + act + '" data-wd-swatch="' + escHtml(sw.hex) + '" title="' + escHtml(sw.title) + '" style="background:' + sw.bg + '"></button>';
+    }).join('');
+
+    var appIconsHtml = '';
+    if (appIconsData && Array.isArray(appIconsData.icons) && appIconsData.icons.length) {
+      appIconsHtml =
+        '<div style="margin-top:10px">' +
+          '<div style="font-size:12px;color:var(--text-muted,#b8a9ac);margin-bottom:4px">Иконка приложения (окно и панель задач)</div>' +
+          '<div class="wd-icon-grid">' +
+            appIconsData.icons.map(function (ic) {
+              var act = appIconsData.active === ic.id ? ' wd-icon-act' : '';
+              return '<button type="button" class="wd-icon-card' + act + '" data-wd-icon-id="' + escHtml(ic.id) + '">' +
+                (ic.dataUrl ? '<img src="' + ic.dataUrl + '" alt="">' : '<span>🟥</span>') +
+                '<span>' + escHtml(ic.label) + '</span>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>';
+    }
+
+    var pm = window.__wdPluginManager || null;
+    var userPluginList = pm && typeof pm.list === 'function' ? pm.list() : [];
+    var pluginsListHtml = userPluginList.length
+      ? userPluginList.map(function (up) {
+          return '<div class="wd-ms-item">' +
+            '<div style="min-width:0;flex:1">' +
+              '<strong>' + escHtml(up.name) + '</strong>' +
+              (up.error ? ' <span style="color:#ff8a95">(' + escHtml(up.error) + ')</span>' : ' <span style="color:var(--text-muted,#b8a9ac)">(' + (up.enabled ? 'включён' : 'выключен') + ')</span>') +
+            '</div>' +
+            '<div style="display:flex;gap:6px;align-items:center">' +
+              '<button type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm" data-wd-plug-toggle="' + escHtml(up.id) + '">' + (up.enabled ? 'Выкл' : 'Вкл') + '</button>' +
+              '<button type="button" class="wd-ms-del" data-wd-plug-del="' + escHtml(up.id) + '" title="Удалить">×</button>' +
+            '</div>' +
+          '</div>';
+        }).join('')
+      : '<div style="font-size:12px;color:var(--text-muted,#b8a9ac);margin-top:6px">Пользовательских плагинов пока нет. Вставь JS-код или загрузи `.js` файл.</div>';
+
     var tabsHtml =
       '<div class="wd-ms-tabs" role="tablist">' +
         '<button type="button" class="wd-ms-tab wd-active" data-wd-tab="all">Всё</button>' +
@@ -226,6 +314,7 @@
         '<button type="button" class="wd-ms-tab" data-wd-tab="profile">Профиль</button>' +
         '<button type="button" class="wd-ms-tab" data-wd-tab="nick">Никнейм</button>' +
         '<button type="button" class="wd-ms-tab" data-wd-tab="badges">Значки</button>' +
+        '<button type="button" class="wd-ms-tab" data-wd-tab="plugins">Плагины</button>' +
       '</div>';
 
     var headActionHtml = isInline
@@ -238,10 +327,13 @@
         headActionHtml +
       '</div>' +
       tabsHtml +
+      supporterSecHtml +
       voiceSecHtml +
       '<div class="wd-ms-sec" data-wd-sec="theme">' +
-        '<h3>Оформление</h3>' +
+        '<h3>Оформление и иконка</h3>' +
         '<div class="wd-ms-row"><span>Тема интерфейса</span><select id="wdThemeSel">' + themeOptions + '</select></div>' +
+        '<div class="wd-ms-row"><span>Акцентный цвет</span><div class="wd-swatches">' + accentSwatchesHtml + '<input id="wdAccentColor" type="color" value="' + escHtml(curAccent || '#f23044') + '" title="Свой цвет"></div></div>' +
+        appIconsHtml +
       '</div>' +
       '<div class="wd-ms-sec" data-wd-sec="profile">' +
         '<h3>Профиль, аватар и баннер (бесплатный Nitro-стиль)</h3>' +
@@ -269,6 +361,17 @@
         veteranToggleHtml +
         '<div class="wd-ms-badges">' + badgesHtml + '</div>' +
       '</div>' +
+      '<div class="wd-ms-sec" data-wd-sec="plugins">' +
+        '<h3>Плагины (свои JS-расширения)</h3>' +
+        '<div class="wd-ms-row">' +
+          '<input id="wdPlugName" type="text" placeholder="Название плагина" style="flex:1">' +
+          '<label class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm" style="cursor:pointer">Загрузить .js<input id="wdPlugFile" type="file" accept=".js,.txt" style="display:none"></label>' +
+          '<button id="wdPlugAddBtn" type="button" class="wd-ms-btn wd-ms-btn-pri wd-ms-btn-sm">Добавить</button>' +
+        '</div>' +
+        '<textarea id="wdPlugCode" class="wd-plugin-area" placeholder="// Вставь JS-код плагина или загрузи файл .js выше"></textarea>' +
+        '<div id="wdPlugErr" style="font-size:12px;color:#ff8a95;margin-top:4px"></div>' +
+        '<div class="wd-ms-list">' + pluginsListHtml + '</div>' +
+      '</div>' +
       '<div class="wd-ms-foot">' +
         '<span>' + (proxyPort ? 'TLS+DoH порт ' + proxyPort : (wd && wd.platform === 'android' ? 'Android Мод' : 'Хоткей: Ctrl+Shift+M')) + '</span>' +
         '<div style="display:flex;gap:8px;align-items:center">' +
@@ -281,6 +384,7 @@
     var refreshView = opts.onRefresh || openModal;
     var doneAction = opts.onClose || closeModal;
 
+    var customAccentInput = null;
     function applyChanges() {
       var p = getPS();
       if (!p) return;
@@ -289,14 +393,18 @@
 
       var vetEl = box.querySelector('#wdVeteranShow');
       var hideVeteran = vetEl ? !vetEl.checked : Boolean(me.hideVeteran);
+      var supGradEl = box.querySelector('#wdSupporterGrad');
+      var supporterGradient = supGradEl ? supGradEl.checked : Boolean(me.supporterGradient);
 
       var updated = p.getConfig();
       updated.enabled = box.querySelector('#wdProfEnabled').checked;
       updated.showRegDate = box.querySelector('#wdRegDate').checked;
       updated.theme = nextTheme;
+      if (customAccentInput !== null) updated.accentColor = customAccentInput;
       updated.users = updated.users || {};
       updated.users['@me'] = Object.assign({}, updated.users['@me'] || {}, {
         hideVeteran: hideVeteran,
+        supporterGradient: supporterGradient,
         shape: box.querySelector('#wdShapeSel').value,
         frame: box.querySelector('#wdFrameSel').value,
         banner: {
@@ -368,11 +476,111 @@
     if (bannerUrlInput) {
       bannerUrlInput.addEventListener('change', applyChanges);
     }
-    box.querySelectorAll('input[type=color]').forEach(function (el) {
+    var accentInput = box.querySelector('#wdAccentColor');
+    if (accentInput) {
+      accentInput.addEventListener('input', function () {
+        customAccentInput = accentInput.value;
+        if (colorTimer) clearTimeout(colorTimer);
+        colorTimer = setTimeout(applyChanges, 120);
+      });
+      accentInput.addEventListener('change', function () {
+        customAccentInput = accentInput.value;
+        applyChanges();
+        box.querySelectorAll('[data-wd-swatch]').forEach(function (sw) { sw.classList.remove('wd-swatch-act'); });
+      });
+    }
+    box.querySelectorAll('[data-wd-swatch]').forEach(function (sw) {
+      sw.addEventListener('click', function () {
+        customAccentInput = sw.getAttribute('data-wd-swatch') || '';
+        if (accentInput && customAccentInput) accentInput.value = customAccentInput;
+        box.querySelectorAll('[data-wd-swatch]').forEach(function (b) { b.classList.remove('wd-swatch-act'); });
+        sw.classList.add('wd-swatch-act');
+        applyChanges();
+      });
+    });
+    box.querySelectorAll('input[type=color]:not(#wdAccentColor)').forEach(function (el) {
       el.addEventListener('change', applyChanges);
       el.addEventListener('input', function () {
         if (colorTimer) clearTimeout(colorTimer);
         colorTimer = setTimeout(applyChanges, 120);
+      });
+    });
+    box.querySelectorAll('[data-wd-icon-id]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        if (!wd || typeof wd.setAppIcon !== 'function') return;
+        var nextIcon = btn.getAttribute('data-wd-icon-id');
+        await wd.setAppIcon(nextIcon);
+        box.querySelectorAll('[data-wd-icon-id]').forEach(function (c) { c.classList.remove('wd-icon-act'); });
+        btn.classList.add('wd-icon-act');
+      });
+    });
+
+    var supBtn = box.querySelector('#wdSupportBtn');
+    if (supBtn) {
+      supBtn.addEventListener('click', function () {
+        var msg = box.querySelector('#wdSupportMsg');
+        if (supportUrl && wd && typeof wd.openExternal === 'function') {
+          wd.openExternal(supportUrl);
+          if (msg) msg.textContent = 'Открыта страница поддержки! После доната отправь свой Discord ID.';
+        } else if (supportUrl) {
+          window.open(supportUrl, '_blank', 'noopener');
+        } else {
+          if (msg) msg.textContent = 'Переведи от 200 ₽ или 250 ⭐ и отправь свой Discord ID разработчику.';
+        }
+      });
+    }
+    var copyIdSup = box.querySelector('#wdCopyMyIdSupport');
+    if (copyIdSup) {
+      copyIdSup.addEventListener('click', function () {
+        var msg = box.querySelector('#wdSupportMsg');
+        try { navigator.clipboard.writeText(String(myId)); } catch (e) {}
+        if (msg) msg.textContent = 'ID скопирован: ' + myId;
+      });
+    }
+
+    var plugFile = box.querySelector('#wdPlugFile');
+    if (plugFile) {
+      plugFile.addEventListener('change', function () {
+        var f = plugFile.files && plugFile.files[0];
+        if (!f) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          var nameEl = box.querySelector('#wdPlugName');
+          var codeEl = box.querySelector('#wdPlugCode');
+          if (nameEl && !nameEl.value.trim()) nameEl.value = f.name.replace(/\.(js|txt)$/i, '');
+          if (codeEl) codeEl.value = String(reader.result || '');
+        };
+        reader.readAsText(f);
+      });
+    }
+    var plugAddBtn = box.querySelector('#wdPlugAddBtn');
+    if (plugAddBtn && pm) {
+      plugAddBtn.addEventListener('click', function () {
+        var errEl = box.querySelector('#wdPlugErr');
+        try {
+          pm.add({
+            name: (box.querySelector('#wdPlugName').value || '').trim(),
+            code: (box.querySelector('#wdPlugCode').value || '').trim(),
+            enabled: true
+          });
+          refreshView();
+        } catch (err) {
+          if (errEl) errEl.textContent = err && err.message ? err.message : 'Ошибка добавления';
+        }
+      });
+    }
+    box.querySelectorAll('[data-wd-plug-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!pm) return;
+        pm.toggle(btn.getAttribute('data-wd-plug-toggle'));
+        refreshView();
+      });
+    });
+    box.querySelectorAll('[data-wd-plug-del]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!pm) return;
+        pm.remove(btn.getAttribute('data-wd-plug-del'));
+        refreshView();
       });
     });
 
@@ -629,6 +837,9 @@
           '<input id="wdRemoteUrlInput" type="text" placeholder="URL удалённого badges.json (GitHub raw / Gist — для всех юзеров)" style="flex:1" value="' + escHtml(reg.remoteUrl || '') + '">' +
           '<button id="wdSaveRemoteBtn" type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm">Сохранить URL</button>' +
         '</div>' +
+        '<div class="wd-ms-row">' +
+          '<input id="wdSupportUrlInput" type="text" placeholder="Ссылка поддержки (Telegram / Tribute / Boosty — для кнопки 💎)" style="flex:1" value="' + escHtml(reg.supportUrl || '') + '">' +
+        '</div>' +
         '<div class="wd-ms-row"><span>Показывать ID пользователей в профилях (для копирования)</span><input id="wdShowUidChk" type="checkbox"' + (cfg.showUserId ? ' checked' : '') + '></div>' +
         '<div class="wd-ms-row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">' +
           '<button id="wdDevToolsBtn" type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm">Открыть DevTools</button>' +
@@ -783,8 +994,10 @@
     box.querySelector('#wdSaveRemoteBtn').addEventListener('click', async function () {
       ensureRegistryBadges();
       reg.remoteUrl = (box.querySelector('#wdRemoteUrlInput').value || '').trim();
+      var supInput = box.querySelector('#wdSupportUrlInput');
+      if (supInput) reg.supportUrl = (supInput.value || '').trim();
       await persistRegistry(reg);
-      box.querySelector('#wdOwnMsg').textContent = 'URL сохранён и реестр обновлён.';
+      box.querySelector('#wdOwnMsg').textContent = 'URL реестра и поддержки сохранены.';
     });
 
     box.querySelector('#wdRefreshRegBtn').addEventListener('click', async function () {

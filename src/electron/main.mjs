@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, session, shell } from "electron";
+import { app, BrowserWindow, ipcMain, nativeImage, session, shell } from "electron";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -19,6 +19,23 @@ const ROOT = path.resolve(__dirname, "..", "..");
 const PRELOAD_PATH = path.join(__dirname, "preload.cjs");
 const THEMES_DIR = path.join(ROOT, "src", "themes");
 const PLUGINS_DIR = path.join(ROOT, "src", "plugins");
+const ICONS_DIR = path.join(ROOT, "assets", "icons");
+const APP_ICON_DEFS = [
+    { id: "would-red",     label: "Красная классика" },
+    { id: "obsidian",      label: "Тёмный обсидиан" },
+    { id: "crimson-gold",  label: "Кровавое золото" },
+    { id: "cyber-neon",    label: "Неон Кибер" },
+    { id: "minimal-light", label: "Светлая минимал" }
+];
+const USER_PLUGINS_FILE = path.join(APP_DATA_DIR, "user-plugins.json");
+
+function resolveAppIconPath(iconId) {
+    const clean = APP_ICON_DEFS.some((x) => x.id === iconId) ? iconId : "would-red";
+    const pngPath = path.join(ICONS_DIR, `${clean}.png`);
+    if (fs.existsSync(pngPath)) return pngPath;
+    const icoPath = path.join(ROOT, "assets", "icon.ico");
+    return fs.existsSync(icoPath) ? icoPath : null;
+}
 
 let mainWindow = null;
 let proxyServer = null;
@@ -79,13 +96,14 @@ function mergeRegistries(base, overlay) {
     }
     return {
         remoteUrl: overlay.remoteUrl !== undefined ? overlay.remoteUrl : (base.remoteUrl || ""),
+        supportUrl: overlay.supportUrl !== undefined ? overlay.supportUrl : (base.supportUrl || ""),
         badges: Array.from(badgeMap.values()),
         userStyles: { ...(base.userStyles || {}), ...(overlay.userStyles || {}) }
     };
 }
 
 function getLocalBadgeRegistry() {
-    const bundled = readJsonSafe(BUNDLED_BADGES_FILE) || { remoteUrl: "", badges: [], userStyles: {} };
+    const bundled = readJsonSafe(BUNDLED_BADGES_FILE) || { remoteUrl: "", supportUrl: "", badges: [], userStyles: {} };
     const cachedRemote = readJsonSafe(REMOTE_BADGES_CACHE_FILE);
     const localOverride = readJsonSafe(LOCAL_BADGES_OVERRIDE_FILE);
     let merged = mergeRegistries(bundled, cachedRemote);
@@ -208,7 +226,8 @@ async function createMainWindow() {
 
 const smokeTest = process.argv.includes("--smoke-test");
 
-    const iconPath = path.join(ROOT, "assets", "icon.ico");
+    const userSettings = loadUserSettings();
+    const iconPath = resolveAppIconPath(userSettings.appIcon);
     mainWindow = new BrowserWindow({
         width: 1280,
         height: 800,
@@ -216,8 +235,8 @@ const smokeTest = process.argv.includes("--smoke-test");
         minHeight: 600,
         show: !smokeTest,
         title: "Would Discord",
-        icon: fs.existsSync(iconPath) ? iconPath : undefined,
-        backgroundColor: "#111513",
+        icon: iconPath ? nativeImage.createFromPath(iconPath) : undefined,
+        backgroundColor: "#141218",
         autoHideMenuBar: true,
         webPreferences: {
             preload: PRELOAD_PATH,
@@ -375,6 +394,7 @@ ipcMain.handle("would:save-badge-registry", (_ev, nextRegistry) => {
     }
     const clean = {
         remoteUrl: String(nextRegistry?.remoteUrl || "").trim(),
+        supportUrl: String(nextRegistry?.supportUrl || "").trim(),
         badges: Array.isArray(nextRegistry?.badges) ? nextRegistry.badges : [],
         userStyles: nextRegistry?.userStyles && typeof nextRegistry.userStyles === "object" ? nextRegistry.userStyles : {}
     };
@@ -389,6 +409,65 @@ ipcMain.handle("would:save-badge-registry", (_ev, nextRegistry) => {
         }
     }
     return getLocalBadgeRegistry();
+});
+
+ipcMain.handle("would:get-app-icons", () => {
+    const active = loadUserSettings().appIcon || "would-red";
+    const icons = APP_ICON_DEFS.map((item) => {
+        const p = path.join(ICONS_DIR, `${item.id}.png`);
+        let dataUrl = "";
+        try {
+            if (fs.existsSync(p)) {
+                dataUrl = `data:image/png;base64,${fs.readFileSync(p).toString("base64")}`;
+            }
+        } catch {
+            // ignore missing icon
+        }
+        return { id: item.id, label: item.label, dataUrl };
+    });
+    return { active, icons };
+});
+
+ipcMain.handle("would:set-app-icon", (_ev, iconId) => {
+    const valid = APP_ICON_DEFS.some((x) => x.id === iconId) ? iconId : "would-red";
+    const iconPath = resolveAppIconPath(valid);
+    if (iconPath && mainWindow) {
+        try {
+            mainWindow.setIcon(nativeImage.createFromPath(iconPath));
+        } catch {
+            // ignore platform icon quirks
+        }
+    }
+    const cur = loadUserSettings();
+    saveUserSettings({ ...cur, appIcon: valid });
+    return { ok: true, active: valid };
+});
+
+ipcMain.handle("would:get-user-plugins", () => {
+    const list = readJsonSafe(USER_PLUGINS_FILE);
+    return Array.isArray(list) ? list : [];
+});
+
+ipcMain.handle("would:save-user-plugins", (_ev, list) => {
+    const clean = Array.isArray(list)
+        ? list.filter((p) => p && typeof p.id === "string" && typeof p.name === "string" && typeof p.code === "string")
+        : [];
+    fs.mkdirSync(APP_DATA_DIR, { recursive: true });
+    fs.writeFileSync(USER_PLUGINS_FILE, JSON.stringify(clean, null, 2), "utf8");
+    return clean;
+});
+
+ipcMain.handle("would:open-external", (_ev, rawUrl) => {
+    try {
+        const u = new URL(String(rawUrl || ""));
+        if (u.protocol === "https:" || u.protocol === "http:") {
+            shell.openExternal(u.toString());
+            return true;
+        }
+    } catch {
+        // ignore invalid url
+    }
+    return false;
 });
 
 app.whenReady().then(async () => {

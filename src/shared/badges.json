@@ -1,6 +1,14 @@
 {
   "remoteUrl": "https://raw.githubusercontent.com/Roqovo/WouldDiscord/main/src/shared/badges.json",
+  "supportUrl": "",
   "badges": [
+    {
+      "id": "supporter",
+      "icon": "💎",
+      "title": "Поддержавший",
+      "description": "Поддержал проект (от 200 ₽ или 250 ⭐ Telegram Stars). Эксклюзивный значок профиля и градиент на ник.",
+      "users": []
+    },
     {
       "id": "dev",
       "icon": "🛠️",

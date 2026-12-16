@@ -20,7 +20,12 @@ contextBridge.exposeInMainWorld("WouldDiscord", {
     getInstallMeta: () => ipcRenderer.invoke("would:get-install-meta"),
     getBadgeRegistry: () => ipcRenderer.invoke("would:get-badge-registry"),
     refreshBadgeRegistry: () => ipcRenderer.invoke("would:refresh-badge-registry"),
-    saveBadgeRegistry: (registry) => ipcRenderer.invoke("would:save-badge-registry", registry)
+    saveBadgeRegistry: (registry) => ipcRenderer.invoke("would:save-badge-registry", registry),
+    getAppIcons: () => ipcRenderer.invoke("would:get-app-icons"),
+    setAppIcon: (iconId) => ipcRenderer.invoke("would:set-app-icon", iconId),
+    getUserPlugins: () => ipcRenderer.invoke("would:get-user-plugins"),
+    saveUserPlugins: (list) => ipcRenderer.invoke("would:save-user-plugins", list),
+    openExternal: (url) => ipcRenderer.invoke("would:open-external", url)
 });
 
 window.addEventListener("DOMContentLoaded", () => {

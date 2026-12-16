@@ -35,7 +35,9 @@
     showRegDate: true,
     showUserId: false,
     theme: 'material3', // core + material3 | liquidGlass | fluent | viceCity
+    accentColor: '', // '' = из темы, или '#f23044' и т.д.
     badgeDefs: [
+      { id: 'supporter',    icon: '💎', title: 'Поддержавший', description: 'Поддержал проект (от 200 ₽ или 250 ⭐ Telegram Stars). Эксклюзивный значок профиля и градиент на ник.' },
       { id: 'dev',          icon: '🛠️', title: 'Разработчик',  description: 'Собирает Would Discord.' },
       { id: 'founder',      icon: '👑', title: 'Основатель',   description: 'С самого начала.' },
       { id: 'tester',       icon: '🧪', title: 'Тестировщик',  description: 'Нашёл баги до релиза.' },
@@ -330,6 +332,13 @@
       if (combined.indexOf('veteran_2027') === -1) combined.push('veteran_2027');
     }
     s.badges = combined;
+    if (combined.indexOf('supporter') !== -1 && (s.supporterGradient || !users[realId] || !users[realId].nick)) {
+      s.nick = Object.assign({}, s.nick || {}, {
+        gradient: ['#ff2e55', '#ffd54a'],
+        angle: 90,
+        animate: true
+      });
+    }
     return s;
   }
 
@@ -609,19 +618,37 @@
     }, 120);
   }
 
-  /* ---------- темы ---------- */
+  /* ---------- темы и акцент ---------- */
+  function applyAccentColor(hex) {
+    var root = document.documentElement;
+    if (hex && /^#[0-9a-f]{6}$/i.test(hex)) {
+      root.style.setProperty('--wd-accent', hex);
+      root.style.setProperty('--wd-accent-2', hex);
+      root.style.setProperty('--wd-user-accent', hex);
+      var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+      var lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      root.style.setProperty('--wd-on-accent', lum > 0.62 ? '#141218' : '#ffffff');
+    } else {
+      ['--wd-accent', '--wd-accent-2', '--wd-on-accent', '--wd-user-accent'].forEach(function (k) {
+        root.style.removeProperty(k);
+      });
+    }
+  }
   function setTheme(name) {
     var root = document.documentElement;
     if (!name || name === 'off') { delete root.dataset.wdTheme; }
     else root.dataset.wdTheme = name;
     try { localStorage.setItem(THEME_KEY, name || 'off'); } catch (e) {}
+    applyAccentColor(config.accentColor);
   }
   function initTheme() {
-    if (document.documentElement.dataset.wdTheme) return;
-    var saved = null;
-    try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
-    var name = saved || config.theme;
-    if (name && name !== 'off') document.documentElement.dataset.wdTheme = name;
+    if (!document.documentElement.dataset.wdTheme) {
+      var saved = null;
+      try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
+      var name = saved || config.theme;
+      if (name && name !== 'off') document.documentElement.dataset.wdTheme = name;
+    }
+    applyAccentColor(config.accentColor);
   }
 
   /* ---------- жизненный цикл ---------- */
@@ -675,6 +702,12 @@
       return (settingsFor(myId).badges || []).map(badgeDef).filter(Boolean);
     },
     getInstallMeta: function () { return Object.assign({}, installMeta); },
+    getSupportUrl: function () { return (registry && registry.supportUrl) || ''; },
+    hasSupporter: function () {
+      detectMyId();
+      if (!myId) return false;
+      return (settingsFor(myId).badges || []).indexOf('supporter') !== -1;
+    },
     getAllBadgeDefs: allBadgeDefs,
     refreshRegistry: function () {
       var b = bridge();

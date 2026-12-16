@@ -143,7 +143,17 @@ def main():
     discord_in = Path(args.discord_input).resolve()
     merged_apk = work / "discord-merged.apk"
     if discord_in.suffix.lower() in (".xapk", ".apkm", ".apks"):
-        run(["java", "-Xmx4g", "-jar", args.apkeditor, "m", "-i", str(discord_in), "-o", str(merged_apk)])
+        splits_dir = work / "xapk_splits"
+        splits_dir.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(discord_in, "r") as zf:
+            zf.extractall(splits_dir)
+        arm64_splits = list(splits_dir.rglob("*arm64_v8a*.apk"))
+        if arm64_splits:
+            for unwanted in ("*armeabi_v7a*.apk", "*x86*.apk"):
+                for f in splits_dir.rglob(unwanted):
+                    print("Dropping non-arm64 split:", f.name)
+                    f.unlink()
+        run(["java", "-Xmx4g", "-jar", args.apkeditor, "m", "-i", str(splits_dir), "-o", str(merged_apk)])
     else:
         shutil.copy2(discord_in, merged_apk)
 

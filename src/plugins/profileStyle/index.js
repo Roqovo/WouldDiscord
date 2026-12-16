@@ -27,8 +27,8 @@
     glass:   { color: '#ffffff' },
     rainbow: { color: '#ff3c9e' }
   };
-  var SHAPES = ['circle', 'squircle', 'square', 'hexagon', 'diamond'];
-  var CLIPPED = { hexagon: true, diamond: true };
+  var SHAPES = ['circle', 'squircle', 'flower', 'square', 'hexagon', 'diamond'];
+  var CLIPPED = { flower: true, hexagon: true, diamond: true };
 
   var DEFAULT_CONFIG = {
     enabled: true,
@@ -94,16 +94,18 @@
     if (typeof b.getInstallMeta === 'function') {
       b.getInstallMeta().then(function (meta) {
         if (meta && typeof meta.earlyAdopter === 'boolean') {
+          var prev = JSON.stringify(installMeta);
           installMeta = meta;
-          if (running) { stop(); start(true); }
+          if (running && JSON.stringify(meta) !== prev) { stop(); start(true); }
         }
       }).catch(function () {});
     }
     if (typeof b.getBadgeRegistry === 'function') {
       b.getBadgeRegistry().then(function (reg) {
         if (reg && Array.isArray(reg.badges)) {
+          var prevReg = JSON.stringify(registry);
           registry = reg;
-          if (running) { stop(); start(true); }
+          if (running && JSON.stringify(reg) !== prevReg) { stop(); start(true); }
         }
       }).catch(function () {});
     }
@@ -126,6 +128,7 @@
     /* формы */
     '.wd-shape-circle{border-radius:50%!important}',
     '.wd-shape-squircle{border-radius:32%!important}',
+    '.wd-shape-flower{border-radius:0!important;clip-path:polygon(50% 0%,63% 10%,79% 6%,85% 21%,96% 32%,90% 50%,96% 68%,85% 79%,79% 94%,63% 90%,50% 100%,37% 90%,21% 94%,15% 79%,4% 68%,10% 50%,4% 32%,15% 21%,21% 6%,37% 10%)!important}',
     '.wd-shape-square{border-radius:10%!important}',
     '.wd-shape-hexagon{border-radius:0!important;clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%)!important}',
     '.wd-shape-diamond{border-radius:0!important;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)!important}',
@@ -558,10 +561,14 @@
     });
   }
 
+  var scheduleTimer = null;
   function schedule() {
-    if (scheduled) return;
+    if (scheduled || scheduleTimer) return;
     scheduled = true;
-    requestAnimationFrame(function () { scheduled = false; run(); });
+    scheduleTimer = setTimeout(function () {
+      scheduleTimer = null;
+      requestAnimationFrame(function () { scheduled = false; run(); });
+    }, 120);
   }
 
   /* ---------- темы ---------- */
@@ -595,6 +602,8 @@
   function stop() {
     running = false;
     api.running = false;
+    scheduled = false;
+    if (scheduleTimer) { clearTimeout(scheduleTimer); scheduleTimer = null; }
     if (observer) { observer.disconnect(); observer = null; }
     closePopup();
     touched.forEach(function (el) {

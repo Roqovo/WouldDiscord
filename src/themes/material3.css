@@ -1,8 +1,8 @@
-/* Material 3 — тональные поверхности, крупные скругления, пилюльные кнопки. Акцент: сиреневый. */
+/* Material 3 — тональные поверхности, крупные скругления, пилюльные кнопки. Акцент: Would Red. */
 html[data-wd-theme="material3"]:root {
-  --wd-accent: #d0bcff;
-  --wd-accent-2: #efb8c8;
-  --wd-on-accent: #381e72;
+  --wd-accent: #f23044;
+  --wd-accent-2: #ff6b7a;
+  --wd-on-accent: #ffffff;
   --wd-surface-0: #141218;
   --wd-surface-1: #1d1b20;
   --wd-surface-2: #211f26;

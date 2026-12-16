@@ -21,6 +21,7 @@ const DOH_ENDPOINTS = [
 ];
 
 const cache = new Map();
+const inFlight = new Map();
 let cachedDomains = null;
 
 /**
@@ -68,35 +69,48 @@ export async function resolveHost(hostname, timeoutMs = 3500) {
         return { ip: hit.ip, source: hit.source };
     }
 
-    for (const endpoint of DOH_ENDPOINTS) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
-        try {
-            const res = await fetch(endpoint.buildUrl(clean), {
-                headers: endpoint.headers,
-                signal: controller.signal
-            });
-            if (!res.ok) continue;
-            const json = await res.json();
-            const answers = Array.isArray(json?.Answer) ? json.Answer : [];
-            const record = answers.find((a) => a.type === 1 && net.isIPv4(a.data));
-            if (record) {
-                const ttlSec = Math.min(Math.max(Number(record.TTL) || 60, 30), 300);
-                cache.set(clean, {
-                    ip: record.data,
-                    source: endpoint.name,
-                    expiresAt: now + ttlSec * 1000
-                });
-                return { ip: record.data, source: endpoint.name };
-            }
-        } catch {
-            // Try next DoH endpoint
-        } finally {
-            clearTimeout(timer);
-        }
+    if (inFlight.has(clean)) {
+        return inFlight.get(clean);
     }
 
-    const sys = await dns.lookup(clean, { family: 4 });
-    cache.set(clean, { ip: sys.address, source: "system", expiresAt: now + 60_000 });
-    return { ip: sys.address, source: "system" };
+    const promise = (async () => {
+        for (const endpoint of DOH_ENDPOINTS) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const res = await fetch(endpoint.buildUrl(clean), {
+                    headers: endpoint.headers,
+                    signal: controller.signal
+                });
+                if (!res.ok) continue;
+                const json = await res.json();
+                const answers = Array.isArray(json?.Answer) ? json.Answer : [];
+                const record = answers.find((a) => a.type === 1 && net.isIPv4(a.data));
+                if (record) {
+                    const ttlSec = Math.min(Math.max(Number(record.TTL) || 60, 30), 300);
+                    cache.set(clean, {
+                        ip: record.data,
+                        source: endpoint.name,
+                        expiresAt: Date.now() + ttlSec * 1000
+                    });
+                    return { ip: record.data, source: endpoint.name };
+                }
+            } catch {
+                // Try next DoH endpoint
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        const sys = await dns.lookup(clean, { family: 4 });
+        cache.set(clean, { ip: sys.address, source: "system", expiresAt: Date.now() + 60_000 });
+        return { ip: sys.address, source: "system" };
+    })();
+
+    inFlight.set(clean, promise);
+    try {
+        return await promise;
+    } finally {
+        inFlight.delete(clean);
+    }
 }

@@ -86,10 +86,13 @@ export function splitTlsClientHelloRecord(recordBuf) {
 function forwardWithTlsSplit(clientSocket, upstreamSocket, head) {
     let settled = false;
     let buffer = head && head.length > 0 ? Buffer.from(head) : Buffer.alloc(0);
+    clientSocket.setNoDelay(true);
+    upstreamSocket.setNoDelay(true);
 
     const pipeRest = (extra) => {
         if (settled) return;
         settled = true;
+        buffer = null;
         clientSocket.removeListener("data", onFirstData);
         if (extra && extra.length > 0 && !upstreamSocket.destroyed) {
             upstreamSocket.write(extra);
@@ -131,6 +134,7 @@ function forwardWithTlsSplit(clientSocket, upstreamSocket, head) {
         }
 
         settled = true;
+        buffer = null;
         clientSocket.removeListener("data", onFirstData);
         clientSocket.pause();
 

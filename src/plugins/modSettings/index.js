@@ -20,6 +20,7 @@
   var SHAPES = [
     { id: 'circle', label: 'Круг' },
     { id: 'squircle', label: 'Скруглённый (Squircle)' },
+    { id: 'flower', label: 'Цветок (Material 3)' },
     { id: 'square', label: 'Квадрат' },
     { id: 'hexagon', label: 'Шестиугольник' },
     { id: 'diamond', label: 'Ромб' }
@@ -882,6 +883,15 @@
     }
   }
 
+  var injectTimer = null;
+  function scheduleInject() {
+    if (injectTimer) return;
+    injectTimer = setTimeout(function () {
+      injectTimer = null;
+      injectIntoSettingsSidebar();
+    }, 150);
+  }
+
   function start() {
     if (!styleEl) {
       styleEl = document.createElement('style');
@@ -890,7 +900,7 @@
       document.head.appendChild(styleEl);
     }
     injectIntoSettingsSidebar();
-    observer = new MutationObserver(injectIntoSettingsSidebar);
+    observer = new MutationObserver(scheduleInject);
     observer.observe(document.body, { childList: true, subtree: true });
     window.addEventListener('keydown', onKeyDown, true);
   }
@@ -898,6 +908,7 @@
   function stop() {
     closeModal();
     closeInlineSettings();
+    if (injectTimer) { clearTimeout(injectTimer); injectTimer = null; }
     if (observer) { observer.disconnect(); observer = null; }
     if (styleEl) { styleEl.remove(); styleEl = null; }
     document.querySelectorAll('[data-wd-settings-block], [data-wd-settings-btn]').forEach(function (el) { el.remove(); });

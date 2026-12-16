@@ -55,40 +55,40 @@
   var CSS = [
     '.wd-ms-nav-block{margin:4px 0 10px 0;padding:0 4px 10px 4px;border-bottom:1px solid rgba(255,255,255,.08)}',
     '.wd-ms-nav-hdr{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted,#949ba4);padding:4px 8px 6px}',
-    '.wd-ms-nav-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:2px 0;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;color:var(--interactive-hover,#eef3f0);background:rgba(141,209,176,.08);border:1px solid rgba(141,209,176,.22);transition:background .12s,border-color .12s,color .12s}',
-    '.wd-ms-nav-item:hover,.wd-ms-nav-item:focus-visible{background:rgba(141,209,176,.16);border-color:#8dd1b0;color:#fff;outline:none}',
-    '.wd-ms-nav-item.wd-active{background:rgba(141,209,176,.22);border-color:#8dd1b0;color:#fff}',
-    '.wd-ms-inline-wrap{padding:18px 20px 44px;max-width:740px;width:100%;box-sizing:border-box;color:var(--text-normal,#eef3f0);font-family:var(--font-primary,"Segoe UI",sans-serif)}',
+    '.wd-ms-nav-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:2px 0;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;color:var(--interactive-hover,#f5ecee);background:rgba(242,48,68,.09);border:1px solid rgba(242,48,68,.26);transition:background .12s,border-color .12s,color .12s}',
+    '.wd-ms-nav-item:hover,.wd-ms-nav-item:focus-visible{background:rgba(242,48,68,.18);border-color:#f23044;color:#fff;outline:none}',
+    '.wd-ms-nav-item.wd-active{background:rgba(242,48,68,.26);border-color:#f23044;color:#fff}',
+    '.wd-ms-inline-wrap{padding:18px 20px 44px;max-width:740px;width:100%;box-sizing:border-box;color:var(--text-normal,#f5ecee);font-family:var(--font-primary,"Segoe UI",sans-serif)}',
     'html[data-wd-platform="android"] .wd-ms-inline-wrap{padding:12px 12px 36px}',
     '.wd-ms-native-hidden{display:none!important}',
-    '.wd-ms-tabs{position:sticky;top:0;z-index:5;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:6px 0 10px;margin:0 0 12px 0;background:var(--background-primary,var(--background-secondary,#181e1b));border-bottom:1px solid rgba(255,255,255,.08)}',
+    '.wd-ms-tabs{position:sticky;top:0;z-index:5;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:6px 0 10px;margin:0 0 12px 0;background:var(--background-primary,var(--background-secondary,#181214));border-bottom:1px solid rgba(255,255,255,.08)}',
     '.wd-ms-tab{all:unset;box-sizing:border-box;flex:0 0 auto;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-muted,#b5bac1);font-size:12px;font-weight:600;cursor:pointer;transition:background .12s,color .12s,border-color .12s}',
-    '.wd-ms-tab:hover,.wd-ms-tab.wd-active{background:#8dd1b0;color:#0b2017;border-color:#8dd1b0}',
+    '.wd-ms-tab:hover,.wd-ms-tab.wd-active{background:#f23044;color:#ffffff;border-color:#f23044}',
     '.wd-ms-sec{scroll-margin-top:52px;margin-bottom:14px;padding:12px 14px;border-radius:10px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.06);transition:border-color .2s}',
-    '.wd-ms-sec.wd-sec-focus{border-color:rgba(141,209,176,.55)}',
+    '.wd-ms-sec.wd-sec-focus{border-color:rgba(242,48,68,.55)}',
     '.wd-ms-backdrop{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:20px}',
     'html[data-wd-platform="android"] .wd-ms-backdrop{padding:8px;align-items:flex-end}',
-    '.wd-ms-modal{width:100%;max-width:580px;max-height:86vh;overflow-y:auto;background:var(--background-secondary,#181e1b);color:var(--text-normal,#eef3f0);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:18px 20px;font-family:var(--font-primary,"Segoe UI",sans-serif)}',
+    '.wd-ms-modal{width:100%;max-width:580px;max-height:86vh;overflow-y:auto;background:var(--background-secondary,#181214);color:var(--text-normal,#f5ecee);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:18px 20px;font-family:var(--font-primary,"Segoe UI",sans-serif)}',
     'html[data-wd-platform="android"] .wd-ms-modal{max-width:100%;max-height:90dvh;border-radius:16px;padding:14px}',
     '.wd-ms-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.08)}',
     '.wd-ms-title{margin:0;font-size:17px;font-weight:700}',
     '.wd-ms-close{background:rgba(255,255,255,.08);color:inherit;border:none;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:15px}',
-    '.wd-ms-close:hover,.wd-ms-close:focus-visible{background:rgba(255,255,255,.16);outline:2px solid #8dd1b0}',
-    '.wd-ms-sec h3{margin:0 0 10px 0;font-size:13px;font-weight:600;color:#8dd1b0}',
+    '.wd-ms-close:hover,.wd-ms-close:focus-visible{background:rgba(255,255,255,.16);outline:2px solid #f23044}',
+    '.wd-ms-sec h3{margin:0 0 10px 0;font-size:13px;font-weight:600;color:#ff6b7a}',
     '.wd-ms-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;font-size:13px}',
-    '.wd-ms-row select,.wd-ms-row input[type=text],.wd-ms-row input[type=password],.wd-ms-input{background:#101412;color:#eef3f0;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:6px 9px;font-size:13px}',
-    '.wd-ms-row input[type=color]{background:#101412;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:2px;width:42px;height:30px;cursor:pointer}',
+    '.wd-ms-row select,.wd-ms-row input[type=text],.wd-ms-row input[type=password],.wd-ms-input{background:#140f11;color:#f5ecee;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:6px 9px;font-size:13px}',
+    '.wd-ms-row input[type=color]{background:#140f11;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:2px;width:42px;height:30px;cursor:pointer}',
     '.wd-ms-badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}',
     '.wd-ms-badge-chk{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;background:rgba(255,255,255,.06);font-size:12px;cursor:pointer;user-select:none}',
-    '.wd-ms-del{all:unset;cursor:pointer;margin-left:4px;color:#f08080;font-weight:700;font-size:12px;padding:0 3px}',
+    '.wd-ms-del{all:unset;cursor:pointer;margin-left:4px;color:#ff8a95;font-weight:700;font-size:12px;padding:0 3px}',
     '.wd-ms-grid{display:grid;grid-template-columns:64px 1fr 1fr auto;gap:6px;margin-top:8px;align-items:center}',
     '.wd-ms-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}',
     '.wd-ms-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,.04);font-size:12px}',
-    '.wd-ms-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);font-size:12px;color:var(--text-muted,#98a69e)}',
+    '.wd-ms-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);font-size:12px;color:var(--text-muted,#b8a9ac)}',
     '.wd-ms-btn{padding:7px 12px;border-radius:8px;border:none;font-weight:600;font-size:13px;cursor:pointer}',
-    '.wd-ms-btn:focus-visible{outline:2px solid #8dd1b0;outline-offset:2px}',
+    '.wd-ms-btn:focus-visible{outline:2px solid #f23044;outline-offset:2px}',
     '.wd-ms-btn-sec{background:rgba(255,255,255,.09);color:inherit}',
-    '.wd-ms-btn-pri{background:#8dd1b0;color:#0b2017}',
+    '.wd-ms-btn-pri{background:#f23044;color:#ffffff}',
     '.wd-ms-btn-sm{padding:5px 9px;font-size:12px}'
   ].join('\n');
 
@@ -170,12 +170,12 @@
     var earnedDefs = (myId && ps && typeof ps.getMyBadges === 'function') ? ps.getMyBadges() : [];
 
     var badgesHtml = !myId
-      ? '<span style="font-size:12px;color:var(--text-muted,#98a69e)">Войди в аккаунт Discord, чтобы увидеть свои значки.</span>'
+      ? '<span style="font-size:12px;color:var(--text-muted,#b8a9ac)">Войди в аккаунт Discord, чтобы увидеть свои значки.</span>'
       : (earnedDefs.length
           ? earnedDefs.map(function (b) {
               return '<span class="wd-ms-badge-chk" title="' + escHtml(b.description || '') + '">' + escHtml(b.icon) + ' ' + escHtml(b.title) + '</span>';
             }).join('')
-          : '<span style="font-size:12px;color:var(--text-muted,#98a69e)">Пока нет выданных значков.</span>');
+          : '<span style="font-size:12px;color:var(--text-muted,#b8a9ac)">Пока нет выданных значков.</span>');
 
     var veteranToggleHtml = (myId && installMeta && installMeta.earlyAdopter)
       ? '<div class="wd-ms-row"><span>Показывать значок «Старожил» (до 31.01.2027)</span><input id="wdVeteranShow" type="checkbox"' + (!me.hideVeteran ? ' checked' : '') + '></div>'
@@ -193,7 +193,7 @@
           : voiceStatus.lastError
             ? 'Ошибка: ' + voiceStatus.lastError
             : 'Выключен (только чат)';
-      var statusColor = voiceStatus.active ? '#8dd1b0' : voiceStatus.lastError ? '#f08080' : '#f4c974';
+      var statusColor = voiceStatus.active ? '#ff6b7a' : voiceStatus.lastError ? '#f08080' : '#f4c974';
 
       voiceSecHtml =
         '<div class="wd-ms-sec" data-wd-sec="voice">' +
@@ -479,7 +479,7 @@
         '</div>' +
         '<div class="wd-ms-sec">' +
           '<h3>' + (isFirstSetup ? 'Привязка к этому ПК и твоему Discord ID' : 'Требуется PIN-код владельца') + '</h3>' +
-          '<div style="font-size:12px;color:var(--text-muted,#98a69e);margin-bottom:10px">' +
+          '<div style="font-size:12px;color:var(--text-muted,#b8a9ac);margin-bottom:10px">' +
             (isFirstSetup
               ? 'Задай PIN-код (от 4 символов). Доступ сохранится только в твоём AppData (не попадает в сборку для других) и привяжется к ID: ' + escHtml(myId || 'не определён') + '.'
               : 'Введи PIN-код владельца, чтобы открыть управление значками и скрытые настройки.') +
@@ -596,7 +596,7 @@
       '</div>' +
       '<div class="wd-ms-sec">' +
         '<h3>Раздача бейджей всем пользователям + Старожил (до 31.01.2027)</h3>' +
-        '<div style="font-size:12px;color:var(--text-muted,#98a69e);margin-bottom:8px">Статус старожила на этом ПК: <strong style="color:#8dd1b0">' + (installMeta && installMeta.earlyAdopter ? 'АКТИВЕН' : 'истёк') + '</strong> (первый запуск: ' + escHtml((installMeta && installMeta.firstSeenAt || '').slice(0, 10)) + ', дедлайн: 2027-01-31)</div>' +
+        '<div style="font-size:12px;color:var(--text-muted,#b8a9ac);margin-bottom:8px">Статус старожила на этом ПК: <strong style="color:#ff6b7a">' + (installMeta && installMeta.earlyAdopter ? 'АКТИВЕН' : 'истёк') + '</strong> (первый запуск: ' + escHtml((installMeta && installMeta.firstSeenAt || '').slice(0, 10)) + ', дедлайн: 2027-01-31)</div>' +
         '<div class="wd-ms-row">' +
           '<input id="wdRemoteUrlInput" type="text" placeholder="URL удалённого badges.json (GitHub raw / Gist — для всех юзеров)" style="flex:1" value="' + escHtml(reg.remoteUrl || '') + '">' +
           '<button id="wdSaveRemoteBtn" type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm">Сохранить URL</button>' +
@@ -608,7 +608,7 @@
           '<button id="wdRefreshRegBtn" type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm">Обновить с сервера</button>' +
           '<button id="wdLockBtn" type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm">Заблокировать</button>' +
         '</div>' +
-        '<div id="wdOwnMsg" style="font-size:12px;color:#8dd1b0;margin-top:6px"></div>' +
+        '<div id="wdOwnMsg" style="font-size:12px;color:#ff6b7a;margin-top:6px"></div>' +
       '</div>' +
       '<div class="wd-ms-foot">' +
         '<span>Владелец ID: ' + escHtml(state.ownerId || myId || 'локальный') + '</span>' +

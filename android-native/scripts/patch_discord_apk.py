@@ -247,6 +247,9 @@ def main():
     run([zipalign_bin, "-p", "-f", "4", str(repacked_apk), str(aligned_final_apk)])
     run([
         apksigner_bin, "sign",
+        "--v1-signing-enabled", "true",
+        "--v2-signing-enabled", "true",
+        "--v3-signing-enabled", "true",
         "--ks", str(keystore),
         "--ks-pass", "pass:woulddiscord",
         "--key-pass", "pass:woulddiscord",

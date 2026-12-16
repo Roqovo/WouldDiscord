@@ -141,6 +141,8 @@
     if (!Array.isArray(me.badges)) me.badges = [];
     if (!me.nick) me.nick = { gradient: ['#ff3c9e', '#19e3ff'], angle: 90, animate: true, font: '' };
     if (!Array.isArray(me.nick.gradient) || me.nick.gradient.length < 2) me.nick.gradient = ['#ff3c9e', '#19e3ff'];
+    if (!me.banner) me.banner = { mode: 'gradient', color1: '#f23044', color2: '#1b0c10', imageUrl: '' };
+    if (!me.profileTheme) me.profileTheme = { enabled: true, primary: '#210a0f', accent: '#f23044' };
 
     var proxyPort = null;
     var voiceStatus = null;
@@ -242,11 +244,19 @@
         '<div class="wd-ms-row"><span>Тема интерфейса</span><select id="wdThemeSel">' + themeOptions + '</select></div>' +
       '</div>' +
       '<div class="wd-ms-sec" data-wd-sec="profile">' +
-        '<h3>Профиль и аватар</h3>' +
+        '<h3>Профиль, аватар и баннер (бесплатный Nitro-стиль)</h3>' +
         '<div class="wd-ms-row"><span>Включить стилизацию профиля</span><input id="wdProfEnabled" type="checkbox"' + (cfg.enabled !== false ? ' checked' : '') + '></div>' +
         '<div class="wd-ms-row"><span>Дата регистрации (Snowflake ID)</span><input id="wdRegDate" type="checkbox"' + (cfg.showRegDate !== false ? ' checked' : '') + '></div>' +
         '<div class="wd-ms-row"><span>Форма аватара</span><select id="wdShapeSel">' + shapeOptions + '</select></div>' +
         '<div class="wd-ms-row"><span>Рамка аватара</span><select id="wdFrameSel">' + frameOptions + '</select></div>' +
+        '<div class="wd-ms-row"><span>Баннер профиля</span><select id="wdBannerMode">' +
+          '<option value="off"' + ((me.banner.mode || 'gradient') === 'off' ? ' selected' : '') + '>Стандартный Discord</option>' +
+          '<option value="gradient"' + ((me.banner.mode || 'gradient') === 'gradient' ? ' selected' : '') + '>Градиент (бесплатно)</option>' +
+          '<option value="image"' + ((me.banner.mode || 'gradient') === 'image' ? ' selected' : '') + '>Своя картинка / GIF (URL)</option>' +
+        '</select></div>' +
+        '<div class="wd-ms-row"><span>Цвета градиента баннера</span><div style="display:flex;gap:8px;align-items:center"><input id="wdBannerC1" type="color" value="' + escHtml(me.banner.color1 || '#f23044') + '"><input id="wdBannerC2" type="color" value="' + escHtml(me.banner.color2 || '#1b0c10') + '"></div></div>' +
+        '<div class="wd-ms-row"><span>URL баннера (PNG/JPG/GIF)</span><input id="wdBannerUrl" type="text" placeholder="https://..." style="width:220px" value="' + escHtml(me.banner.imageUrl || '') + '"></div>' +
+        '<div class="wd-ms-row"><span>Цветная карточка профиля</span><div style="display:flex;gap:8px;align-items:center"><input id="wdCardPrimary" type="color" value="' + escHtml(me.profileTheme.primary || '#210a0f') + '" title="Фон карточки"><input id="wdCardAccent" type="color" value="' + escHtml(me.profileTheme.accent || '#f23044') + '" title="Акцент рамки"><input id="wdCardThemeEn" type="checkbox"' + (me.profileTheme.enabled !== false ? ' checked' : '') + '></div></div>' +
       '</div>' +
       '<div class="wd-ms-sec" data-wd-sec="nick">' +
         '<h3>Никнейм</h3>' +
@@ -289,6 +299,17 @@
         hideVeteran: hideVeteran,
         shape: box.querySelector('#wdShapeSel').value,
         frame: box.querySelector('#wdFrameSel').value,
+        banner: {
+          mode: box.querySelector('#wdBannerMode').value,
+          color1: box.querySelector('#wdBannerC1').value,
+          color2: box.querySelector('#wdBannerC2').value,
+          imageUrl: (box.querySelector('#wdBannerUrl').value || '').trim()
+        },
+        profileTheme: {
+          enabled: box.querySelector('#wdCardThemeEn').checked,
+          primary: box.querySelector('#wdCardPrimary').value,
+          accent: box.querySelector('#wdCardAccent').value
+        },
         nick: {
           font: box.querySelector('#wdFontSel').value,
           gradient: [box.querySelector('#wdGrad1').value, box.querySelector('#wdGrad2').value],
@@ -301,6 +322,8 @@
           hideVeteran: hideVeteran,
           shape: updated.users['@me'].shape,
           frame: updated.users['@me'].frame,
+          banner: updated.users['@me'].banner,
+          profileTheme: updated.users['@me'].profileTheme,
           nick: updated.users['@me'].nick
         });
       }
@@ -341,6 +364,10 @@
     box.querySelectorAll('select:not(#wdVoiceStrat), input[type=checkbox]').forEach(function (el) {
       el.addEventListener('change', applyChanges);
     });
+    var bannerUrlInput = box.querySelector('#wdBannerUrl');
+    if (bannerUrlInput) {
+      bannerUrlInput.addEventListener('change', applyChanges);
+    }
     box.querySelectorAll('input[type=color]').forEach(function (el) {
       el.addEventListener('change', applyChanges);
       el.addEventListener('input', function () {

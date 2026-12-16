@@ -48,7 +48,9 @@
         badges: [],
         frame: 'neon',
         shape: 'squircle',
-        nick: { gradient: ['#ff3c9e', '#19e3ff'], angle: 90, animate: true, font: '' }
+        nick: { gradient: ['#ff3c9e', '#19e3ff'], angle: 90, animate: true, font: '' },
+        banner: { mode: 'gradient', color1: '#f23044', color2: '#1b0c10', imageUrl: '' },
+        profileTheme: { enabled: true, primary: '#210a0f', accent: '#f23044' }
       }
     }
   };
@@ -163,6 +165,12 @@
     '.wd-badge-popup .wd-pop-icon img{width:28px;height:28px;object-fit:contain}',
     '.wd-badge-popup .wd-pop-title{font-weight:700;font-size:14px;color:var(--header-primary,#fff)}',
     '.wd-badge-popup .wd-pop-desc{color:var(--text-muted,#949ba4)}',
+
+    /* бесплатный баннер и тема карточки профиля (Nitro-стиль) */
+    '.wd-banner-custom{background:var(--wd-banner-bg)!important;background-size:cover!important;background-position:center!important}',
+    '.wd-banner-custom rect{fill:transparent!important}',
+    '.wd-banner-custom foreignObject>div{background:var(--wd-banner-bg)!important;background-size:cover!important;background-position:center!important}',
+    '.wd-profile-themed{--profile-gradient-primary-color:var(--wd-card-primary);--profile-gradient-secondary-color:var(--wd-card-accent);--profile-gradient-overlay-color:rgba(16,10,12,.72);background:linear-gradient(180deg,var(--wd-card-primary) 0%,rgba(20,18,24,.96) 55%)!important;border:1px solid color-mix(in srgb,var(--wd-card-accent) 45%,transparent)!important}',
 
     '@media (prefers-reduced-motion:reduce){.wd-frame-rainbow,.wd-nick-animate,.wd-badge-popup{animation:none!important}}'
   ].join('\n');
@@ -340,7 +348,7 @@
     Array.prototype.slice.call(el.classList).forEach(function (c) {
       if (c.indexOf('wd-') === 0) el.classList.remove(c);
     });
-    ['--wd-frame-color', '--wd-nick-grad', '--wd-nick-angle', 'font-family', 'display'].forEach(function (p) { el.style.removeProperty(p); });
+    ['--wd-frame-color', '--wd-nick-grad', '--wd-nick-angle', '--wd-banner-bg', '--wd-card-primary', '--wd-card-accent', 'font-family', 'display'].forEach(function (p) { el.style.removeProperty(p); });
     delete el.dataset.wdKey;
   }
 
@@ -464,7 +472,7 @@
         var uidBtn = document.createElement('button');
         uidBtn.type = 'button';
         uidBtn.className = 'wd-regdate';
-        uidBtn.style.cssText = 'all:unset;cursor:pointer;font-size:11px;color:#8dd1b0;text-align:left';
+        uidBtn.style.cssText = 'all:unset;cursor:pointer;font-size:11px;color:#ff6b7a;text-align:left';
         uidBtn.textContent = 'ID: ' + id + ' (копировать)';
         uidBtn.addEventListener('click', function (e) {
           e.preventDefault(); e.stopPropagation();
@@ -479,10 +487,40 @@
 
     root.dataset.wdProfile = '1';
     mark(root);
+    applyBannerAndCard(root, id);
 
     root.querySelectorAll('[class*="nickname"],[class*="userTag"],[class*="username"]').forEach(function (el) {
       if (!el.closest('.wd-profile-extra') && !el.closest('.wd-badges-inline')) applyNick(el, id);
     });
+  }
+
+  function applyBannerAndCard(root, id) {
+    var s = settingsFor(id);
+    var b = s && s.banner;
+    if (b && b.mode && b.mode !== 'off') {
+      var bg = null;
+      if (b.mode === 'image' && b.imageUrl && /^(https?:|data:image\/)/i.test(b.imageUrl.trim())) {
+        bg = 'url("' + b.imageUrl.trim().replace(/"/g, '\\"') + '")';
+      } else if (b.mode === 'gradient') {
+        var c1 = b.color1 || '#f23044';
+        var c2 = b.color2 || '#1b0c10';
+        bg = 'linear-gradient(135deg, ' + c1 + ' 0%, ' + c2 + ' 100%)';
+      }
+      if (bg) {
+        var banners = root.querySelectorAll('[class*="bannerSVGWrapper_"], [class*="banner_"], [class*="profileBanner_"]');
+        banners.forEach(function (bannerEl) {
+          bannerEl.classList.add('wd-banner-custom');
+          bannerEl.style.setProperty('--wd-banner-bg', bg);
+          mark(bannerEl);
+        });
+      }
+    }
+    var pt = s && s.profileTheme;
+    if (pt && pt.enabled) {
+      root.classList.add('wd-profile-themed');
+      root.style.setProperty('--wd-card-primary', pt.primary || '#210a0f');
+      root.style.setProperty('--wd-card-accent', pt.accent || '#f23044');
+    }
   }
 
   function buildBadge(def) {

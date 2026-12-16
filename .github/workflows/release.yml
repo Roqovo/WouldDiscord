@@ -109,18 +109,15 @@ jobs:
           ./tools/apkeep -a com.discord -d apk-pure -o "acknowledge_dangers=true,arch=arm64-v8a" tools/ || true
           DISCORD_PKG="$(ls tools/com.discord*.xapk tools/com.discord*.apk 2>/dev/null | head -n 1)"
           if [ -z "$DISCORD_PKG" ] || ! unzip -l "$DISCORD_PKG" | grep -qE "(config\.arm64_v8a\.apk|lib/arm64-v8a/)"; then
-            echo "Latest APKPure package lacked arm64-v8a binary, listing recent versions..."
-            VER_OUT="$(./tools/apkeep -l -a com.discord -d apk-pure -o "acknowledge_dangers=true,arch=arm64-v8a" 2>&1 || true)"
-            echo "$VER_OUT"
-            VERSIONS="$(echo "$VER_OUT" | grep -oE '[0-9]+\.[0-9]+([.-][0-9A-Za-z]+)*' | grep -vE '^(1\.1\.0|0\.0\.)' | head -n 10 || true)"
-            for ver in $VERSIONS; do
-              rm -f tools/com.discord*
-              ./tools/apkeep -a "com.discord@${ver}" -d apk-pure -o "acknowledge_dangers=true,arch=arm64-v8a" tools/ || continue
-              CANDIDATE="$(ls tools/com.discord*.xapk tools/com.discord*.apk 2>/dev/null | head -n 1)"
-              if [ -n "$CANDIDATE" ] && unzip -l "$CANDIDATE" | grep -qE "(config\.arm64_v8a\.apk|lib/arm64-v8a/)"; then
-                echo "Found arm64-v8a Discord version: $ver"
+            echo "Latest APKPure package lacked arm64-v8a binary, fetching arm64-v8a versionCode 357013..."
+            rm -f tools/com.discord*
+            for vc in 357013 356013 355013 354013; do
+              curl -fsSL -o tools/com.discord.xapk "https://d.apkpure.com/b/XAPK/com.discord?versionCode=${vc}" || continue
+              if [ -s tools/com.discord.xapk ] && unzip -l tools/com.discord.xapk 2>/dev/null | grep -qE "(config\.arm64_v8a\.apk|lib/arm64-v8a/)"; then
+                echo "Found arm64-v8a Discord XAPK at versionCode=${vc}"
                 break
               fi
+              rm -f tools/com.discord.xapk
             done
           fi
 

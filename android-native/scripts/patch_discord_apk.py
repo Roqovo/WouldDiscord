@@ -90,8 +90,10 @@ def replace_icons(dec_dir: Path, icon_png: Path):
 
 def inject_byedpi_libs(dec_dir: Path, byedpi_apk: Path):
     lib_root = dec_dir / "root" / "lib"
-    existing_abis = [d.name for d in lib_root.iterdir() if d.is_dir()] if lib_root.exists() else ["arm64-v8a"]
+    existing_abis = [d.name for d in lib_root.iterdir() if d.is_dir()] if lib_root.exists() else []
     print("Target ABIs in APK:", existing_abis)
+    if "arm64-v8a" not in existing_abis:
+        raise RuntimeError(f"Expected arm64-v8a in Discord APK, found only: {existing_abis}")
     with zipfile.ZipFile(byedpi_apk, "r") as zf:
         for abi in existing_abis:
             for so in ("libbyedpi.so", "libhev-socks5-tunnel.so"):

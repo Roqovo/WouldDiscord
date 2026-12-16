@@ -106,7 +106,12 @@ jobs:
           curl -fsSL -o tools/lspatch.jar "https://github.com/JingMatrix/LSPatch/releases/download/v1.2/lspatch-v1.2-487-release.jar"
           curl -fsSL -o tools/revenge-xposed.apk "https://github.com/revenge-mod/revenge-xposed/releases/download/1904/app-release.apk"
           curl -fsSL -o tools/byedpi.apk "https://github.com/dovecoteescapee/ByeDPIAndroid/releases/download/v1.2.0/byedpi-1.2.0.apk"
-          ./tools/apkeep -a com.discord -d apk-pure -o "acknowledge_dangers=true,arch=arm64-v8a" tools/
+          ./tools/apkeep -a com.discord -d apk-pure -o "acknowledge_dangers=true,arch=arm64-v8a;armeabi-v7a" tools/ || true
+          DISCORD_PKG="$(ls tools/com.discord*.xapk tools/com.discord*.apk 2>/dev/null | head -n 1)"
+          if [ -z "$DISCORD_PKG" ] || ! unzip -l "$DISCORD_PKG" | grep -qE "arm64[-_]v8a"; then
+            rm -f tools/com.discord*
+            ./tools/apkeep -a com.discord -d apk-pure -o "acknowledge_dangers=true" tools/
+          fi
 
       - name: Patch native Discord APK with Revenge + ByeDPI VpnService
         run: |

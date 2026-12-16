@@ -1,6 +1,6 @@
 {
   "name": "would-discord",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Standalone Discord client for Windows & Android with built-in DoH/TLS-Split networking, themes, and profile styles",
   "main": "src/electron/main.mjs",
   "private": true,

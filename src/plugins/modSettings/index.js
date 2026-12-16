@@ -236,7 +236,7 @@
       : '';
 
     var hasSupporter = Boolean(ps && typeof ps.hasSupporter === 'function' && ps.hasSupporter());
-    var supportUrl = (ps && typeof ps.getSupportUrl === 'function' && ps.getSupportUrl()) || '';
+    var supportUrl = (ps && typeof ps.getSupportUrl === 'function' && ps.getSupportUrl()) || 'https://t.me/Would_support';
     var supporterSecHtml =
       '<div class="wd-supporter-card" data-wd-sec="supporter">' +
         '<div class="wd-supporter-head">' +
@@ -246,12 +246,12 @@
         '<div class="wd-supporter-desc">' +
           (hasSupporter
             ? 'Спасибо за поддержку! Тебе открыты эксклюзивный значок профиля <strong>💎 Поддержавший</strong> (виден всем) и фирменный переливающийся градиент на ник.'
-            : 'Поддержи разработку от <strong>200 ₽</strong> или <strong>250 ⭐ Telegram Stars</strong> — получи эксклюзивный значок профиля <strong>💎 Поддержавший</strong> (виден всем пользователям) и особый переливающийся градиент на ник.') +
+            : 'Поддержи разработку от <strong>200 ₽</strong> или <strong>250 ⭐ Telegram Stars</strong> в чате <strong>@Would_support</strong> — получи эксклюзивный значок профиля <strong>💎 Поддержавший</strong> (виден всем пользователям) и особый переливающийся градиент на ник.') +
         '</div>' +
         (hasSupporter
           ? '<div class="wd-ms-row" style="margin:0"><span>Включить градиент поддержавшего (💎)</span><input id="wdSupporterGrad" type="checkbox"' + (me.supporterGradient ? ' checked' : '') + '></div>'
           : '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
-              '<button id="wdSupportBtn" type="button" class="wd-ms-btn wd-ms-btn-pri wd-ms-btn-sm">' + (supportUrl ? 'Поддержать (от 200 ₽ / 250 ⭐)' : 'Как получить значок (от 200 ₽ / 250 ⭐)') + '</button>' +
+              '<button id="wdSupportBtn" type="button" class="wd-ms-btn wd-ms-btn-pri wd-ms-btn-sm">Поддержать в @Would_support</button>' +
               (myId ? '<button id="wdCopyMyIdSupport" type="button" class="wd-ms-btn wd-ms-btn-sec wd-ms-btn-sm">Скопировать мой ID</button>' : '') +
               '<span id="wdSupportMsg" style="font-size:12px;color:#ffd54a"></span>' +
             '</div>') +

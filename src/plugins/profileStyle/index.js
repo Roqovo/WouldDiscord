@@ -702,7 +702,7 @@
       return (settingsFor(myId).badges || []).map(badgeDef).filter(Boolean);
     },
     getInstallMeta: function () { return Object.assign({}, installMeta); },
-    getSupportUrl: function () { return (registry && registry.supportUrl) || ''; },
+    getSupportUrl: function () { return (registry && registry.supportUrl) || 'https://t.me/Would_support'; },
     hasSupporter: function () {
       detectMyId();
       if (!myId) return false;

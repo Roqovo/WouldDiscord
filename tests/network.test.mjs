@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import http from "node:http";
+import net from "node:net";
 import { startAppServer } from "../src/launcher/app.mjs";
 import { isDiscordHost, resolveHost } from "../src/network/doh-resolver.mjs";
+import { isPrivateOrReservedIp } from "../src/network/ip-guard.mjs";
 import { probeDiscordConnectivity } from "../src/network/prober.mjs";
 import {
     findSniSplitOffset,
@@ -8,6 +11,35 @@ import {
     startTlsSplitProxy
 } from "../src/network/tls-split-proxy.mjs";
 import { ZAPRET_STRATEGIES } from "../src/network/zapret-strategies.mjs";
+
+function sendRawConnect(port, target) {
+    return new Promise((resolve, reject) => {
+        const sock = net.createConnection({ host: "127.0.0.1", port }, () => {
+            sock.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`);
+        });
+        let data = "";
+        sock.on("data", (chunk) => {
+            data += chunk.toString("utf8");
+            if (data.includes("\r\n\r\n")) {
+                sock.destroy();
+                resolve(data.split("\r\n")[0]);
+            }
+        });
+        sock.on("end", () => resolve(data.split("\r\n")[0]));
+        sock.on("error", reject);
+    });
+}
+
+function sendHttpRequest(port, path, method, headers = {}) {
+    return new Promise((resolve, reject) => {
+        const req = http.request({ host: "127.0.0.1", port, path, method, headers }, (res) => {
+            res.resume();
+            res.on("end", () => resolve(res.statusCode));
+        });
+        req.on("error", reject);
+        req.end();
+    });
+}
 
 function buildSyntheticClientHello(hostname) {
     const nameBytes = Buffer.from(hostname, "ascii");
@@ -116,9 +148,59 @@ async function runTests() {
         assert.equal(probeRes.status, 200);
         const probeJson = await probeRes.json();
         assert.ok(probeJson.direct || probeJson.viaTlsSplit);
-        console.log("[PASS] Launcher UI server & API routes responded cleanly");
+
+        // 5b. Launcher HTTP CSRF / DNS rebinding / payload DoS protections
+        const csrfOriginRes = await fetch(`${app.appUrl}/api/settings`, {
+            method: "POST",
+            headers: { "content-type": "application/json", origin: "https://evil.example" },
+            body: JSON.stringify({ proxyMode: "auto" })
+        });
+        assert.equal(csrfOriginRes.status, 403);
+
+        const csrfFetchSiteRes = await fetch(`${app.appUrl}/api/settings`, {
+            method: "POST",
+            headers: { "content-type": "application/json", "sec-fetch-site": "cross-site" },
+            body: JSON.stringify({ proxyMode: "auto" })
+        });
+        assert.equal(csrfFetchSiteRes.status, 403);
+
+        const appPort = Number(new URL(app.appUrl).port);
+        const rebindStatus = await sendHttpRequest(appPort, "/api/state", "GET", { Host: "evil.example:9999" });
+        assert.equal(rebindStatus, 403);
+
+        console.log("[PASS] Launcher UI server, API routes & CSRF/DNS-rebinding guards responded cleanly");
     } finally {
         await app.close();
+    }
+
+    // 6. IP guard & CONNECT proxy SSRF protections
+    assert.equal(isPrivateOrReservedIp("127.0.0.1"), true);
+    assert.equal(isPrivateOrReservedIp("169.254.169.254"), true);
+    assert.equal(isPrivateOrReservedIp("10.12.34.56"), true);
+    assert.equal(isPrivateOrReservedIp("172.16.0.1"), true);
+    assert.equal(isPrivateOrReservedIp("192.168.1.10"), true);
+    assert.equal(isPrivateOrReservedIp("::1"), true);
+    assert.equal(isPrivateOrReservedIp("::ffff:127.0.0.1"), true);
+    assert.equal(isPrivateOrReservedIp("::ffff:7f00:1"), true);
+    assert.equal(isPrivateOrReservedIp("fe80::1"), true);
+    assert.equal(isPrivateOrReservedIp("1.1.1.1"), false);
+    assert.equal(isPrivateOrReservedIp("162.159.136.232"), false);
+
+    const secProxy = await startTlsSplitProxy({ splitAllHttps: false });
+    try {
+        const s1 = await sendRawConnect(secProxy.port, "127.0.0.1:80");
+        assert.match(s1, /^HTTP\/1\.1 403 Forbidden/);
+        const s2 = await sendRawConnect(secProxy.port, "169.254.169.254:80");
+        assert.match(s2, /^HTTP\/1\.1 403 Forbidden/);
+        const s3 = await sendRawConnect(secProxy.port, "[::1]:443");
+        assert.match(s3, /^HTTP\/1\.1 403 Forbidden/);
+        const s4 = await sendRawConnect(secProxy.port, "localhost:8080");
+        assert.match(s4, /^HTTP\/1\.1 403 Forbidden/);
+        const s5 = await sendRawConnect(secProxy.port, "discord.com:99999");
+        assert.match(s5, /^HTTP\/1\.1 400 Bad Request/);
+        console.log("[PASS] IP guard and CONNECT proxy SSRF/port validations blocked private targets");
+    } finally {
+        await secProxy.close();
     }
 }
 

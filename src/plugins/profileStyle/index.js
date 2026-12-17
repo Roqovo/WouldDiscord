@@ -185,6 +185,41 @@
     document.head.appendChild(styleEl);
   }
 
+  /* ---------- санитизация CSS и URL ---------- */
+  var FORBIDDEN_OBJ_KEYS = { __proto__: 1, constructor: 1, prototype: 1 };
+  function hasOwnSafe(obj, key) {
+    return Boolean(obj && typeof key === 'string' && !FORBIDDEN_OBJ_KEYS[key] && Object.prototype.hasOwnProperty.call(obj, key));
+  }
+  function sanitizeCssColor(val, fallback) {
+    var s = typeof val === 'string' ? val.trim() : '';
+    if (/^#[0-9a-f]{3,8}$/i.test(s)) return s;
+    if (/^(?:rgb|hsl)a?\(\s*[0-9.%\s,/+-]{3,40}\)$/i.test(s)) return s;
+    return fallback || '';
+  }
+  function sanitizeFontFamily(val) {
+    var s = typeof val === 'string' ? val.trim() : '';
+    if (!s || s.length > 80) return '';
+    return /^[A-Za-z0-9\s,'"-]+$/.test(s) ? s : '';
+  }
+  function sanitizeSafeImageSrc(val) {
+    var s = typeof val === 'string' ? val.trim() : '';
+    if (!s || s.length > 262144) return '';
+    if (/^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+    try {
+      var u = new URL(s);
+      if (u.protocol === 'https:' && !u.username && !u.password) {
+        return u.toString();
+      }
+    } catch (e) {}
+    return '';
+  }
+  function sanitizeCssUrl(val) {
+    var safe = sanitizeSafeImageSrc(val);
+    if (!safe) return '';
+    if (/[\r\n"'()\\;{}]/.test(safe)) return '';
+    return safe;
+  }
+
   /* ---------- вспомогательное ---------- */
   var AVATAR_RE = /\/(?:avatars|users)\/(\d{15,22})\/(?:avatars\/)?[^/?]+/;
   function idFromSrc(src) {
@@ -307,18 +342,18 @@
     var s = Object.assign({}, config.everyone || {});
     var users = config.users || {};
     var realId = id === '@me' ? myId : id;
-    if (realId && registry.userStyles && registry.userStyles[realId]) {
+    if (hasOwnSafe(registry.userStyles, realId)) {
       s = Object.assign(s, registry.userStyles[realId]);
     }
     var isMe = Boolean(myId && (id === '@me' || id === myId));
-    if (isMe && users['@me']) {
+    if (isMe && hasOwnSafe(users, '@me')) {
       var safeMe = Object.assign({}, users['@me']);
       delete safeMe.badges;
       s = Object.assign(s, safeMe);
     }
-    if (realId && users[realId]) s = Object.assign(s, users[realId]);
+    if (hasOwnSafe(users, realId)) s = Object.assign(s, users[realId]);
 
-    var combined = (realId && users[realId] && Array.isArray(users[realId].badges))
+    var combined = (hasOwnSafe(users, realId) && Array.isArray(users[realId].badges))
       ? users[realId].badges.slice()
       : [];
     if (realId && Array.isArray(registry.badges)) {
@@ -332,7 +367,7 @@
       if (combined.indexOf('veteran_2027') === -1) combined.push('veteran_2027');
     }
     s.badges = combined;
-    if (combined.indexOf('supporter') !== -1 && (s.supporterGradient || !users[realId] || !users[realId].nick)) {
+    if (combined.indexOf('supporter') !== -1 && (s.supporterGradient || !hasOwnSafe(users, realId) || !users[realId].nick)) {
       s.nick = Object.assign({}, s.nick || {}, {
         gradient: ['#ff2e55', '#ffd54a'],
         angle: 90,
@@ -401,14 +436,18 @@
     mark(el);
     if (date) el.title = 'Аккаунт создан: ' + date;
     if (!n) return;
-    if (n.font) el.style.fontFamily = n.font;
-    if (n.gradient && n.gradient.length > 1) {
-      var colors = n.gradient.slice();
-      if (n.animate) colors.push(colors[0]);
-      el.style.setProperty('--wd-nick-grad', colors.join(','));
-      el.style.setProperty('--wd-nick-angle', (n.angle == null ? 90 : n.angle) + 'deg');
-      el.classList.add('wd-nick');
-      if (n.animate) el.classList.add('wd-nick-animate');
+    var safeFont = sanitizeFontFamily(n.font);
+    if (safeFont) el.style.fontFamily = safeFont;
+    if (Array.isArray(n.gradient) && n.gradient.length > 1) {
+      var colors = n.gradient.map(function (c) { return sanitizeCssColor(c, ''); }).filter(Boolean);
+      if (colors.length > 1) {
+        if (n.animate) colors.push(colors[0]);
+        var angle = Number(n.angle);
+        el.style.setProperty('--wd-nick-grad', colors.join(','));
+        el.style.setProperty('--wd-nick-angle', (Number.isFinite(angle) ? angle : 90) + 'deg');
+        el.classList.add('wd-nick');
+        if (n.animate) el.classList.add('wd-nick-animate');
+      }
     }
   }
 
@@ -508,11 +547,14 @@
     var b = s && s.banner;
     if (b && b.mode && b.mode !== 'off') {
       var bg = null;
-      if (b.mode === 'image' && b.imageUrl && /^(https?:|data:image\/)/i.test(b.imageUrl.trim())) {
-        bg = 'url("' + b.imageUrl.trim().replace(/"/g, '\\"') + '")';
+      if (b.mode === 'image') {
+        var safeBannerUrl = sanitizeCssUrl(b.imageUrl);
+        if (safeBannerUrl) {
+          bg = 'url("' + safeBannerUrl + '")';
+        }
       } else if (b.mode === 'gradient') {
-        var c1 = b.color1 || '#f23044';
-        var c2 = b.color2 || '#1b0c10';
+        var c1 = sanitizeCssColor(b.color1, '#f23044');
+        var c2 = sanitizeCssColor(b.color2, '#1b0c10');
         bg = 'linear-gradient(135deg, ' + c1 + ' 0%, ' + c2 + ' 100%)';
       }
       if (bg) {
@@ -527,8 +569,8 @@
     var pt = s && s.profileTheme;
     if (pt && pt.enabled) {
       root.classList.add('wd-profile-themed');
-      root.style.setProperty('--wd-card-primary', pt.primary || '#210a0f');
-      root.style.setProperty('--wd-card-accent', pt.accent || '#f23044');
+      root.style.setProperty('--wd-card-primary', sanitizeCssColor(pt.primary, '#210a0f'));
+      root.style.setProperty('--wd-card-accent', sanitizeCssColor(pt.accent, '#f23044'));
     }
   }
 
@@ -537,9 +579,10 @@
     b.type = 'button';
     b.className = 'wd-badge';
     b.setAttribute('aria-label', def.title || 'Бейдж');
-    if (/^(data:|https?:)/.test(def.icon || '')) {
+    var safeIconSrc = sanitizeSafeImageSrc(def.icon);
+    if (safeIconSrc) {
       var im = document.createElement('img');
-      im.src = def.icon; im.alt = '';
+      im.src = safeIconSrc; im.alt = '';
       b.appendChild(im);
     } else {
       b.textContent = def.icon || '⭐';
@@ -568,8 +611,9 @@
 
     var head = document.createElement('div'); head.className = 'wd-pop-head';
     var icon = document.createElement('div'); icon.className = 'wd-pop-icon';
-    if (/^(data:|https?:)/.test(def.icon || '')) {
-      var im = document.createElement('img'); im.src = def.icon; im.alt = ''; icon.appendChild(im);
+    var safeIconSrc = sanitizeSafeImageSrc(def.icon);
+    if (safeIconSrc) {
+      var im = document.createElement('img'); im.src = safeIconSrc; im.alt = ''; icon.appendChild(im);
     } else { icon.textContent = def.icon || '⭐'; }
     var title = document.createElement('div'); title.className = 'wd-pop-title'; title.textContent = def.title || 'Бейдж';
     head.appendChild(icon); head.appendChild(title);

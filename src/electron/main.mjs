@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, nativeImage, session, shell } from "electron";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -11,6 +12,8 @@ import {
     saveUserSettings
 } from "../launcher/bootstrap.mjs";
 import { isZapretAlive, startZapretWatcher } from "../launcher/launcher.mjs";
+import { isDiscordHost, resolveHost } from "../network/doh-resolver.mjs";
+import { isPrivateOrReservedIp } from "../network/ip-guard.mjs";
 import { startTlsSplitProxy } from "../network/tls-split-proxy.mjs";
 import { getZapretStrategy, ZAPRET_STRATEGIES } from "../network/zapret-strategies.mjs";
 
@@ -43,6 +46,56 @@ let voiceEngine = null;
 let voiceStarting = false;
 let lastVoiceError = null;
 let ownerUnlockedSession = false;
+let failedPinAttempts = 0;
+let pinLockoutUntil = 0;
+
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const SAFE_USER_KEY_RE = /^[A-Za-z0-9_.-]{1,64}$/;
+const MAX_REMOTE_REGISTRY_BYTES = 512 * 1024;
+const MAX_USER_PLUGINS = 64;
+const MAX_USER_PLUGIN_BYTES = 256 * 1024;
+
+function isTrustedDiscordUrl(rawUrl) {
+    try {
+        const u = new URL(String(rawUrl || ""));
+        return u.protocol === "https:" && isDiscordHost(u.hostname);
+    } catch {
+        return false;
+    }
+}
+
+function parseExternalHttpUrl(rawUrl, allowHttp = true) {
+    try {
+        const u = new URL(String(rawUrl || "").trim());
+        if (u.username || u.password) return null;
+        if (u.protocol === "https:") return u.toString();
+        if (allowHttp && u.protocol === "http:") return u.toString();
+        return null;
+    } catch {
+        return null;
+    }
+}
+
+function assertTrustedIpcSender(ev) {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+        throw new Error("Главное окно недоступно");
+    }
+    const senderFrame = ev?.senderFrame;
+    const expectedFrame = mainWindow.webContents.mainFrame;
+    if (!senderFrame || !expectedFrame || senderFrame.routingId !== expectedFrame.routingId || senderFrame.processId !== expectedFrame.processId) {
+        throw new Error("IPC запрещён вне главного фрейма");
+    }
+    if (!isTrustedDiscordUrl(senderFrame.url)) {
+        throw new Error("IPC запрещён для недоверенного источника");
+    }
+}
+
+function handleTrusted(channel, handler) {
+    ipcMain.handle(channel, async (ev, ...args) => {
+        assertTrustedIpcSender(ev);
+        return handler(ev, ...args);
+    });
+}
 
 const OWNER_FILE = path.join(APP_DATA_DIR, "owner.json");
 const INSTALL_META_FILE = path.join(APP_DATA_DIR, "install-meta.json");
@@ -82,23 +135,89 @@ function readJsonSafe(filePath) {
     return null;
 }
 
-function mergeRegistries(base, overlay) {
-    if (!overlay || typeof overlay !== "object") return base;
-    const badgeMap = new Map();
-    for (const b of base.badges || []) {
-        if (b && b.id) badgeMap.set(b.id, { ...b, users: Array.isArray(b.users) ? [...b.users] : [] });
+function sanitizeUserStyleRecord(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) {
+        if (FORBIDDEN_KEYS.has(k)) continue;
+        if (typeof v === "string") {
+            out[k] = v.slice(0, 512);
+        } else if (typeof v === "boolean" || typeof v === "number") {
+            out[k] = v;
+        }
     }
-    for (const b of overlay.badges || []) {
-        if (!b || !b.id) continue;
+    return Object.keys(out).length ? out : null;
+}
+
+function sanitizeUserStylesMap(raw) {
+    const clean = Object.create(null);
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return {};
+    }
+    for (const [rawKey, rawVal] of Object.entries(raw)) {
+        if (FORBIDDEN_KEYS.has(rawKey) || !SAFE_USER_KEY_RE.test(rawKey)) continue;
+        const entry = sanitizeUserStyleRecord(rawVal);
+        if (entry) clean[rawKey] = entry;
+    }
+    return { ...clean };
+}
+
+function sanitizeBadgeEntry(b) {
+    if (!b || typeof b !== "object" || Array.isArray(b)) return null;
+    const id = typeof b.id === "string" ? b.id.trim().slice(0, 64) : "";
+    if (!id || FORBIDDEN_KEYS.has(id)) return null;
+    const users = Array.isArray(b.users)
+        ? Array.from(new Set(
+            b.users
+                .map((u) => String(u || "").trim().slice(0, 64))
+                .filter((u) => u && !FORBIDDEN_KEYS.has(u))
+        ))
+        : [];
+    return {
+        id,
+        label: typeof b.label === "string" ? b.label.slice(0, 64) : "",
+        icon: typeof b.icon === "string" ? b.icon.slice(0, 32) : "",
+        color: typeof b.color === "string" ? b.color.slice(0, 32) : "",
+        description: typeof b.description === "string" ? b.description.slice(0, 160) : "",
+        users
+    };
+}
+
+function sanitizeBadgeRegistry(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return { remoteUrl: "", supportUrl: "", badges: [], userStyles: {} };
+    }
+    const remoteUrl = parseExternalHttpUrl(raw.remoteUrl, false) || "";
+    const supportUrl = parseExternalHttpUrl(raw.supportUrl, false) || "";
+    const badges = Array.isArray(raw.badges)
+        ? raw.badges.map(sanitizeBadgeEntry).filter(Boolean).slice(0, 64)
+        : [];
+    return {
+        remoteUrl,
+        supportUrl,
+        badges,
+        userStyles: sanitizeUserStylesMap(raw.userStyles)
+    };
+}
+
+function mergeRegistries(base, overlay) {
+    const cleanBase = sanitizeBadgeRegistry(base);
+    if (!overlay || typeof overlay !== "object") return cleanBase;
+    const cleanOverlay = sanitizeBadgeRegistry(overlay);
+    const badgeMap = new Map();
+    for (const b of cleanBase.badges) {
+        badgeMap.set(b.id, { ...b, users: [...b.users] });
+    }
+    for (const b of cleanOverlay.badges) {
         const prev = badgeMap.get(b.id);
-        const users = Array.from(new Set([...(prev?.users || []), ...(Array.isArray(b.users) ? b.users : [])]));
+        const users = Array.from(new Set([...(prev?.users || []), ...b.users]));
         badgeMap.set(b.id, { ...(prev || {}), ...b, users });
     }
     return {
-        remoteUrl: overlay.remoteUrl !== undefined ? overlay.remoteUrl : (base.remoteUrl || ""),
-        supportUrl: overlay.supportUrl !== undefined ? overlay.supportUrl : (base.supportUrl || ""),
+        remoteUrl: overlay.remoteUrl !== undefined ? cleanOverlay.remoteUrl : cleanBase.remoteUrl,
+        supportUrl: overlay.supportUrl !== undefined ? cleanOverlay.supportUrl : cleanBase.supportUrl,
         badges: Array.from(badgeMap.values()),
-        userStyles: { ...(base.userStyles || {}), ...(overlay.userStyles || {}) }
+        userStyles: { ...cleanBase.userStyles, ...cleanOverlay.userStyles }
     };
 }
 
@@ -111,24 +230,52 @@ function getLocalBadgeRegistry() {
     return merged;
 }
 
+async function resolveSafePublicHttpsUrl(rawUrl) {
+    const parsedStr = parseExternalHttpUrl(rawUrl, false);
+    if (!parsedStr) return null;
+    const u = new URL(parsedStr);
+    const host = u.hostname.replace(/^\[|\]$/g, "");
+    if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
+        return null;
+    }
+    if (net.isIP(host)) {
+        return isPrivateOrReservedIp(host) ? null : u.toString();
+    }
+    try {
+        const { ip } = await resolveHost(host);
+        if (!ip || isPrivateOrReservedIp(ip)) return null;
+        return u.toString();
+    } catch {
+        return null;
+    }
+}
+
 async function refreshRemoteBadgeRegistry() {
     const current = getLocalBadgeRegistry();
-    const url = (current.remoteUrl || "").trim();
-    if (!url || !/^https?:\/\//i.test(url)) {
+    const safeUrl = await resolveSafePublicHttpsUrl(current.remoteUrl);
+    if (!safeUrl) {
         return current;
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
     try {
-        const res = await fetch(url, { headers: { "user-agent": "WouldDiscord/1.0" }, signal: controller.signal });
+        const res = await fetch(safeUrl, {
+            headers: { "user-agent": "WouldDiscord/1.0" },
+            redirect: "error",
+            signal: controller.signal
+        });
         if (!res.ok) return current;
-        const remote = await res.json();
-        if (remote && Array.isArray(remote.badges)) {
+        const contentLen = Number(res.headers.get("content-length") || 0);
+        if (contentLen > MAX_REMOTE_REGISTRY_BYTES) return current;
+        const text = await res.text();
+        if (Buffer.byteLength(text, "utf8") > MAX_REMOTE_REGISTRY_BYTES) return current;
+        const remote = sanitizeBadgeRegistry(JSON.parse(text));
+        if (remote.badges.length > 0 || Object.keys(remote.userStyles).length > 0) {
             fs.mkdirSync(APP_DATA_DIR, { recursive: true });
             fs.writeFileSync(REMOTE_BADGES_CACHE_FILE, JSON.stringify(remote, null, 2), "utf8");
         }
     } catch {
-        // Keep cached/local registry if offline
+        // Keep cached/local registry if offline or invalid response
     } finally {
         clearTimeout(timer);
     }
@@ -158,7 +305,7 @@ function getOwnerState(currentDiscordId) {
     const idMatches = Boolean(data.ownerId && currentDiscordId && String(data.ownerId) === String(currentDiscordId));
     return {
         configured: true,
-        unlocked: ownerUnlockedSession || idMatches,
+        unlocked: ownerUnlockedSession,
         ownerId: data.ownerId || null,
         idMatches
     };
@@ -258,23 +405,43 @@ const smokeTest = process.argv.includes("--smoke-test");
     mainWindow.webContents.setUserAgent(ua);
 
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-        if (url.startsWith("https://") || url.startsWith("http://")) {
-            shell.openExternal(url);
+        const safeExternal = parseExternalHttpUrl(url, true);
+        if (safeExternal) {
+            shell.openExternal(safeExternal);
         }
         return { action: "deny" };
     });
 
-    mainWindow.webContents.on("did-finish-load", () => {
-        const css = readEnabledThemesCss();
-        if (css) {
-            mainWindow.webContents.insertCSS(css).catch(() => {});
+    mainWindow.webContents.on("will-navigate", (ev, navUrl) => {
+        if (ev.frame && ev.frame !== mainWindow.webContents.mainFrame) return;
+        if (!isTrustedDiscordUrl(navUrl)) {
+            ev.preventDefault();
+            const safeExternal = parseExternalHttpUrl(navUrl, false);
+            if (safeExternal) shell.openExternal(safeExternal);
         }
-        const js = readEnabledPluginsJs();
-        if (js) {
-            mainWindow.webContents.executeJavaScript(js, true).catch(() => {});
+    });
+
+    mainWindow.webContents.on("will-redirect", (ev, navUrl) => {
+        if (ev.frame && ev.frame !== mainWindow.webContents.mainFrame) return;
+        if (!isTrustedDiscordUrl(navUrl)) {
+            ev.preventDefault();
+        }
+    });
+
+    mainWindow.webContents.on("did-finish-load", () => {
+        const loadedUrl = mainWindow.webContents.getURL();
+        if (isTrustedDiscordUrl(loadedUrl)) {
+            const css = readEnabledThemesCss();
+            if (css) {
+                mainWindow.webContents.insertCSS(css).catch(() => {});
+            }
+            const js = readEnabledPluginsJs();
+            if (js) {
+                mainWindow.webContents.executeJavaScript(js, true).catch(() => {});
+            }
         }
         if (smokeTest) {
-            console.log("[Would Discord] Smoke test OK:", mainWindow.webContents.getURL(), "| title:", mainWindow.getTitle());
+            console.log("[Would Discord] Smoke test OK:", loadedUrl, "| title:", mainWindow.getTitle());
             app.quit();
         }
     });
@@ -346,18 +513,25 @@ async function getVoiceStatus() {
     };
 }
 
-ipcMain.handle("would:get-mods", () => listModAssets());
-ipcMain.handle("would:get-proxy-port", () => proxyServer?.port ?? null);
-ipcMain.handle("would:get-voice-status", async () => getVoiceStatus());
-ipcMain.handle("would:enable-voice", async (_ev, strategyId) => enableVoiceBypass(strategyId));
-ipcMain.handle("would:disable-voice", async () => disableVoiceBypass());
-ipcMain.handle("would:get-owner-state", (_ev, currentDiscordId) => getOwnerState(currentDiscordId));
-ipcMain.handle("would:setup-owner", (_ev, { pin, discordId }) => {
-    const cleanPin = String(pin || "").trim();
-    if (cleanPin.length < 4) throw new Error("PIN должен быть не короче 4 символов");
+handleTrusted("would:get-mods", () => listModAssets());
+handleTrusted("would:get-proxy-port", () => proxyServer?.port ?? null);
+handleTrusted("would:get-voice-status", async () => getVoiceStatus());
+handleTrusted("would:enable-voice", async (_ev, strategyId) => enableVoiceBypass(strategyId));
+handleTrusted("would:disable-voice", async () => disableVoiceBypass());
+handleTrusted("would:get-owner-state", (_ev, currentDiscordId) => getOwnerState(currentDiscordId));
+handleTrusted("would:setup-owner", (_ev, payload) => {
+    const existing = readOwnerFile();
+    if (existing && !ownerUnlockedSession) {
+        throw new Error("Владелец уже настроен. Сначала разблокируйте текущий PIN.");
+    }
+    const cleanPin = String(payload?.pin || "").trim();
+    if (cleanPin.length < 4 || cleanPin.length > 64) {
+        throw new Error("PIN должен быть от 4 до 64 символов");
+    }
+    const discordId = payload?.discordId ? String(payload.discordId).trim().slice(0, 64) : null;
     const salt = crypto.randomBytes(16).toString("hex");
     const record = {
-        ownerId: discordId ? String(discordId) : null,
+        ownerId: discordId || null,
         salt,
         pinHash: hashPin(cleanPin, salt),
         createdAt: new Date().toISOString()
@@ -365,39 +539,52 @@ ipcMain.handle("would:setup-owner", (_ev, { pin, discordId }) => {
     fs.mkdirSync(APP_DATA_DIR, { recursive: true });
     fs.writeFileSync(OWNER_FILE, JSON.stringify(record, null, 2), "utf8");
     ownerUnlockedSession = true;
+    failedPinAttempts = 0;
+    pinLockoutUntil = 0;
     return getOwnerState(discordId);
 });
-ipcMain.handle("would:unlock-owner", (_ev, { pin, discordId }) => {
+handleTrusted("would:unlock-owner", (_ev, payload) => {
     const data = readOwnerFile();
     if (!data) throw new Error("Владелец ещё не настроен");
-    const candidate = hashPin(String(pin || "").trim(), data.salt);
-    const ok = crypto.timingSafeEqual(Buffer.from(candidate, "hex"), Buffer.from(data.pinHash, "hex"));
-    if (!ok) throw new Error("Неверный PIN-код");
+    const now = Date.now();
+    if (now < pinLockoutUntil) {
+        const waitSec = Math.ceil((pinLockoutUntil - now) / 1000);
+        throw new Error(`Слишком много неверных попыток. Повторите через ${waitSec} с.`);
+    }
+    const candidate = hashPin(String(payload?.pin || "").trim(), data.salt);
+    const candidateBuf = Buffer.from(candidate, "hex");
+    const expectedBuf = Buffer.from(String(data.pinHash || ""), "hex");
+    const ok = candidateBuf.length === expectedBuf.length && crypto.timingSafeEqual(candidateBuf, expectedBuf);
+    if (!ok) {
+        failedPinAttempts += 1;
+        if (failedPinAttempts >= 5) {
+            pinLockoutUntil = Date.now() + 15_000;
+            failedPinAttempts = 0;
+        }
+        throw new Error("Неверный PIN-код");
+    }
+    failedPinAttempts = 0;
+    pinLockoutUntil = 0;
     ownerUnlockedSession = true;
-    return getOwnerState(discordId);
+    return getOwnerState(payload?.discordId);
 });
-ipcMain.handle("would:lock-owner", () => {
+handleTrusted("would:lock-owner", () => {
     ownerUnlockedSession = false;
     return { unlocked: false };
 });
-ipcMain.handle("would:open-devtools", () => {
-    if (!ownerUnlockedSession && !readOwnerFile()?.ownerId) return false;
+handleTrusted("would:open-devtools", () => {
+    if (!ownerUnlockedSession) return false;
     mainWindow?.webContents.openDevTools({ mode: "detach" });
     return true;
 });
-ipcMain.handle("would:get-install-meta", () => ensureInstallMeta());
-ipcMain.handle("would:get-badge-registry", () => getLocalBadgeRegistry());
-ipcMain.handle("would:refresh-badge-registry", async () => refreshRemoteBadgeRegistry());
-ipcMain.handle("would:save-badge-registry", (_ev, nextRegistry) => {
-    if (!ownerUnlockedSession && !readOwnerFile()?.ownerId) {
+handleTrusted("would:get-install-meta", () => ensureInstallMeta());
+handleTrusted("would:get-badge-registry", () => getLocalBadgeRegistry());
+handleTrusted("would:refresh-badge-registry", async () => refreshRemoteBadgeRegistry());
+handleTrusted("would:save-badge-registry", (_ev, nextRegistry) => {
+    if (!ownerUnlockedSession) {
         throw new Error("Требуется разблокировка Панели владельца");
     }
-    const clean = {
-        remoteUrl: String(nextRegistry?.remoteUrl || "").trim(),
-        supportUrl: String(nextRegistry?.supportUrl || "").trim(),
-        badges: Array.isArray(nextRegistry?.badges) ? nextRegistry.badges : [],
-        userStyles: nextRegistry?.userStyles && typeof nextRegistry.userStyles === "object" ? nextRegistry.userStyles : {}
-    };
+    const clean = sanitizeBadgeRegistry(nextRegistry);
     fs.mkdirSync(APP_DATA_DIR, { recursive: true });
     fs.writeFileSync(LOCAL_BADGES_OVERRIDE_FILE, JSON.stringify(clean, null, 2), "utf8");
     // When running outside app.asar (dev workspace), persist directly into src/shared/badges.json for builds
@@ -411,7 +598,7 @@ ipcMain.handle("would:save-badge-registry", (_ev, nextRegistry) => {
     return getLocalBadgeRegistry();
 });
 
-ipcMain.handle("would:get-app-icons", () => {
+handleTrusted("would:get-app-icons", () => {
     const active = loadUserSettings().appIcon || "would-red";
     const icons = APP_ICON_DEFS.map((item) => {
         const p = path.join(ICONS_DIR, `${item.id}.png`);
@@ -428,7 +615,7 @@ ipcMain.handle("would:get-app-icons", () => {
     return { active, icons };
 });
 
-ipcMain.handle("would:set-app-icon", (_ev, iconId) => {
+handleTrusted("would:set-app-icon", (_ev, iconId) => {
     const valid = APP_ICON_DEFS.some((x) => x.id === iconId) ? iconId : "would-red";
     const iconPath = resolveAppIconPath(valid);
     if (iconPath && mainWindow) {
@@ -443,29 +630,40 @@ ipcMain.handle("would:set-app-icon", (_ev, iconId) => {
     return { ok: true, active: valid };
 });
 
-ipcMain.handle("would:get-user-plugins", () => {
+handleTrusted("would:get-user-plugins", () => {
     const list = readJsonSafe(USER_PLUGINS_FILE);
     return Array.isArray(list) ? list : [];
 });
 
-ipcMain.handle("would:save-user-plugins", (_ev, list) => {
+handleTrusted("would:save-user-plugins", (_ev, list) => {
     const clean = Array.isArray(list)
-        ? list.filter((p) => p && typeof p.id === "string" && typeof p.name === "string" && typeof p.code === "string")
+        ? list
+            .slice(0, MAX_USER_PLUGINS)
+            .filter((p) => (
+                p && typeof p === "object" && !Array.isArray(p) &&
+                typeof p.id === "string" && p.id.trim() && !FORBIDDEN_KEYS.has(p.id) &&
+                typeof p.name === "string" &&
+                typeof p.code === "string" &&
+                Buffer.byteLength(p.code, "utf8") <= MAX_USER_PLUGIN_BYTES
+            ))
+            .map((p) => ({
+                id: p.id.trim().slice(0, 64),
+                name: p.name.trim().slice(0, 64) || "Plugin",
+                description: typeof p.description === "string" ? p.description.slice(0, 200) : "",
+                enabled: Boolean(p.enabled),
+                code: p.code
+            }))
         : [];
     fs.mkdirSync(APP_DATA_DIR, { recursive: true });
     fs.writeFileSync(USER_PLUGINS_FILE, JSON.stringify(clean, null, 2), "utf8");
     return clean;
 });
 
-ipcMain.handle("would:open-external", (_ev, rawUrl) => {
-    try {
-        const u = new URL(String(rawUrl || ""));
-        if (u.protocol === "https:" || u.protocol === "http:") {
-            shell.openExternal(u.toString());
-            return true;
-        }
-    } catch {
-        // ignore invalid url
+handleTrusted("would:open-external", (_ev, rawUrl) => {
+    const safeExternal = parseExternalHttpUrl(rawUrl, true);
+    if (safeExternal) {
+        shell.openExternal(safeExternal);
+        return true;
     }
     return false;
 });

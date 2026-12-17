@@ -189,10 +189,16 @@ try {
 
     if (!alive) {
         const escapedGuard = watcherScriptPath.replace(/'/g, "''");
+        const escapedWorkDir = PUBLIC_WORK_DIR.replace(/'/g, "''");
         const setupTaskPath = path.join(PUBLIC_WORK_DIR, "setup-voice-task.ps1");
         const setupContent = `
 $ErrorActionPreference = "SilentlyContinue"
 $taskUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+$workDir = '${escapedWorkDir}'
+if (Test-Path $workDir) {
+    & icacls.exe $workDir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "$($taskUser):(OI)(CI)F" | Out-Null
+    & icacls.exe "$workDir\\*" /reset /T /C /Q | Out-Null
+}
 $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \`"${escapedGuard}\`""
 $principal = New-ScheduledTaskPrincipal -UserId $taskUser -LogonType Interactive -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew

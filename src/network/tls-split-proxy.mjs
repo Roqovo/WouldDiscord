@@ -1,8 +1,44 @@
 import http from "node:http";
 import net from "node:net";
 import { isDiscordHost, resolveHost } from "./doh-resolver.mjs";
+import { isPrivateOrReservedIp } from "./ip-guard.mjs";
 
 const MAX_CLIENT_HELLO_BUFFER = 16 * 1024;
+
+function parseConnectTarget(rawTarget) {
+    const authority = String(rawTarget || "").trim();
+    if (!authority) return null;
+
+    let host = "";
+    let portStr = "";
+    if (authority.startsWith("[")) {
+        const endIdx = authority.indexOf("]");
+        if (endIdx === -1) return null;
+        host = authority.slice(1, endIdx).trim();
+        const rest = authority.slice(endIdx + 1);
+        if (rest && !rest.startsWith(":")) return null;
+        portStr = rest ? rest.slice(1) : "443";
+    } else {
+        const lastColon = authority.lastIndexOf(":");
+        if (lastColon === -1) {
+            host = authority;
+            portStr = "443";
+        } else {
+            host = authority.slice(0, lastColon).trim();
+            portStr = authority.slice(lastColon + 1).trim();
+        }
+    }
+
+    if (!host || !/^\d{1,5}$/.test(portStr)) return null;
+    const port = Number(portStr);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+    return { host, port };
+}
+
+function isLocalHostname(hostname) {
+    const lower = String(hostname || "").toLowerCase();
+    return !lower || lower === "localhost" || lower.endsWith(".localhost") || lower.endsWith(".local");
+}
 
 /**
  * Finds a safe byte offset inside a TLS ClientHello handshake payload
@@ -184,12 +220,15 @@ export async function startTlsSplitProxy(options = {}) {
         activeSockets.add(clientSocket);
         clientSocket.on("close", () => activeSockets.delete(clientSocket));
 
-        const [rawHost, rawPort] = (req.url || "").split(":");
-        const targetHost = (rawHost || "").trim();
-        const targetPort = Number(rawPort) || 443;
-
-        if (!targetHost) {
+        const parsedTarget = parseConnectTarget(req.url);
+        if (!parsedTarget) {
             clientSocket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
+            return;
+        }
+        const { host: targetHost, port: targetPort } = parsedTarget;
+
+        if (isLocalHostname(targetHost) || (net.isIP(targetHost) && isPrivateOrReservedIp(targetHost))) {
+            clientSocket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
             return;
         }
 
@@ -197,6 +236,10 @@ export async function startTlsSplitProxy(options = {}) {
         try {
             const useDiscordBypass = splitAllHttps || isDiscordHost(targetHost);
             const { ip } = await resolveHost(targetHost);
+            if (!ip || isPrivateOrReservedIp(ip)) {
+                clientSocket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
+                return;
+            }
 
             upstreamSocket = net.createConnection({ host: ip, port: targetPort });
             activeSockets.add(upstreamSocket);

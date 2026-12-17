@@ -269,7 +269,7 @@
     var curAccent = cfg.accentColor || '';
     var accentSwatchesHtml = ACCENT_PRESETS.map(function (sw) {
       var act = curAccent.toLowerCase() === sw.hex.toLowerCase() ? ' wd-swatch-act' : '';
-      return '<button type="button" class="wd-swatch' + act + '" data-wd-swatch="' + escHtml(sw.hex) + '" title="' + escHtml(sw.title) + '" style="background:' + sw.bg + '"></button>';
+      return '<button type="button" class="wd-swatch' + act + '" data-wd-swatch="' + escHtml(sw.hex) + '" title="' + escHtml(sw.title) + '" style="background:' + escHtml(sw.bg) + '"></button>';
     }).join('');
 
     var appIconsHtml = '';
@@ -280,8 +280,9 @@
           '<div class="wd-icon-grid">' +
             appIconsData.icons.map(function (ic) {
               var act = appIconsData.active === ic.id ? ' wd-icon-act' : '';
+              var safeIconUrl = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(String(ic.dataUrl || '')) ? ic.dataUrl : '';
               return '<button type="button" class="wd-icon-card' + act + '" data-wd-icon-id="' + escHtml(ic.id) + '">' +
-                (ic.dataUrl ? '<img src="' + ic.dataUrl + '" alt="">' : '<span>🟥</span>') +
+                (safeIconUrl ? '<img src="' + escHtml(safeIconUrl) + '" alt="">' : '<span>🟥</span>') +
                 '<span>' + escHtml(ic.label) + '</span>' +
               '</button>';
             }).join('') +
@@ -771,15 +772,17 @@
     var shapeOpts = SHAPES.map(function (s) { return '<option value="' + s.id + '">' + escHtml(s.label) + '</option>'; }).join('');
 
     // Сводка всех выданных пользователей из реестра + локального конфига
+    var BAD_KEYS = { __proto__: 1, constructor: 1, prototype: 1 };
     var userSummaryMap = {};
     Object.keys(cfg.users || {}).forEach(function (uid) {
-      userSummaryMap[uid] = Object.assign({}, cfg.users[uid]);
+      if (!BAD_KEYS[uid]) userSummaryMap[uid] = Object.assign({}, cfg.users[uid]);
     });
     Object.keys(reg.userStyles || {}).forEach(function (uid) {
-      userSummaryMap[uid] = Object.assign({}, userSummaryMap[uid] || {}, reg.userStyles[uid]);
+      if (!BAD_KEYS[uid]) userSummaryMap[uid] = Object.assign({}, userSummaryMap[uid] || {}, reg.userStyles[uid]);
     });
     (reg.badges || []).forEach(function (b) {
       (b.users || []).forEach(function (uid) {
+        if (!uid || BAD_KEYS[uid]) return;
         userSummaryMap[uid] = userSummaryMap[uid] || { badges: [] };
         userSummaryMap[uid].badges = Array.from(new Set((userSummaryMap[uid].badges || []).concat([b.id])));
       });

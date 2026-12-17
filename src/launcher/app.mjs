@@ -32,27 +32,110 @@ function broadcastLog(msg) {
     }
 }
 
+const MAX_JSON_BODY_BYTES = 64 * 1024;
+const ALLOWED_SETTINGS_KEYS = new Set([
+    "proxyMode",
+    "dohProvider",
+    "zapretStrategy",
+    "discordChannel",
+    "voiceBypassEnabled",
+    "appIcon",
+    "enabledThemes",
+    "enabledPlugins"
+]);
+
 function readJsonBody(req) {
     return new Promise((resolve, reject) => {
-        let body = "";
+        const chunks = [];
+        let totalBytes = 0;
+        let settled = false;
+
+        const fail = (err) => {
+            if (settled) return;
+            settled = true;
+            reject(err);
+        };
+
         req.on("data", (chunk) => {
-            body += chunk.toString();
-            if (body.length > 64 * 1024) reject(new Error("Payload too large"));
+            if (settled) return;
+            const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            totalBytes += buf.length;
+            if (totalBytes > MAX_JSON_BODY_BYTES) {
+                req.destroy();
+                fail(new Error("Payload too large"));
+                return;
+            }
+            chunks.push(buf);
         });
         req.on("end", () => {
+            if (settled) return;
+            settled = true;
             try {
-                resolve(body ? JSON.parse(body) : {});
+                const raw = Buffer.concat(chunks).toString("utf8");
+                const parsed = raw ? JSON.parse(raw) : {};
+                if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+                    reject(new Error("Invalid JSON object"));
+                    return;
+                }
+                const sanitized = {};
+                for (const key of ALLOWED_SETTINGS_KEYS) {
+                    if (Object.prototype.hasOwnProperty.call(parsed, key)) {
+                        sanitized[key] = parsed[key];
+                    }
+                }
+                resolve(sanitized);
             } catch {
                 reject(new Error("Invalid JSON"));
             }
         });
-        req.on("error", reject);
+        req.on("error", fail);
     });
 }
 
 function sendJson(res, status, data) {
-    res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+    res.writeHead(status, {
+        "content-type": "application/json; charset=utf-8",
+        "x-content-type-options": "nosniff"
+    });
     res.end(JSON.stringify(data));
+}
+
+function isAllowedLocalRequest(req, boundPort) {
+    const allowedHosts = new Set([
+        `127.0.0.1:${boundPort}`,
+        `localhost:${boundPort}`,
+        `[::1]:${boundPort}`
+    ]);
+    const host = String(req.headers.host || "").toLowerCase();
+    if (!allowedHosts.has(host)) return false;
+
+    const fetchSite = String(req.headers["sec-fetch-site"] || "").toLowerCase();
+    if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
+        return false;
+    }
+
+    const allowedOrigins = new Set([
+        `http://127.0.0.1:${boundPort}`,
+        `http://localhost:${boundPort}`,
+        `http://[::1]:${boundPort}`
+    ]);
+
+    const origin = req.headers.origin;
+    if (origin !== undefined && !allowedOrigins.has(String(origin).toLowerCase())) {
+        return false;
+    }
+
+    const referer = req.headers.referer;
+    if (referer !== undefined) {
+        try {
+            const refOrigin = new URL(String(referer)).origin.toLowerCase();
+            if (!allowedOrigins.has(refOrigin)) return false;
+        } catch {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 function findEdgePath() {
@@ -67,10 +150,22 @@ export async function startAppServer(options = {}) {
     const uiHtml = fs.readFileSync(UI_PATH, "utf8");
 
     const server = http.createServer(async (req, res) => {
-        const url = new URL(req.url || "/", "http://127.0.0.1");
+        const addr = server.address();
+        const boundPort = typeof addr === "object" && addr ? addr.port : 0;
+        if (!boundPort || !isAllowedLocalRequest(req, boundPort)) {
+            sendJson(res, 403, { ok: false, error: "Forbidden local request" });
+            return;
+        }
+
+        const url = new URL(req.url || "/", `http://127.0.0.1:${boundPort}`);
 
         if (req.method === "GET" && url.pathname === "/") {
-            res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+            res.writeHead(200, {
+                "content-type": "text/html; charset=utf-8",
+                "x-content-type-options": "nosniff",
+                "x-frame-options": "DENY",
+                "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+            });
             res.end(uiHtml);
             return;
         }

@@ -3,7 +3,7 @@ agp = "9.2.1"
 kotlin = "2.2.10"
 # KSP 2.3+ is not tied to a Kotlin compiler version and supports AGP 9 built-in Kotlin.
 ksp = "2.3.12"
-composeBom = "2026.12.00"
+composeBom = "2026.06.01"
 activityCompose = "1.13.0"
 coreKtx = "1.18.0"
 junit = "4.13.2"

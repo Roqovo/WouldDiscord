@@ -1,0 +1,304 @@
+package io.github.dovecoteescapee.byedpi.services;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.net.LocalServerSocket;
+import android.net.LocalSocket;
+import android.net.LocalSocketAddress;
+import android.net.VpnService;
+import android.os.Build;
+import android.os.ParcelFileDescriptor;
+import android.system.Os;
+
+import java.io.File;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+
+import io.github.dovecoteescapee.byedpi.core.ByeDpiProxy;
+import io.github.dovecoteescapee.byedpi.core.TProxyService;
+
+public final class WouldVpnService extends VpnService {
+    public static final String ACTION_START = "xyz.would.discord.VPN_START";
+    public static final String ACTION_STOP = "xyz.would.discord.VPN_STOP";
+    private static final String CHANNEL_ID = "would_vpn";
+    private static final int NOTIF_ID = 7711;
+
+    public static volatile boolean isRunning = false;
+    public static volatile String lastError = null;
+
+    private final ByeDpiProxy proxy = new ByeDpiProxy();
+    private ParcelFileDescriptor tunFd;
+    private LocalServerSocket protectServer;
+    private LocalSocket protectBoundSocket;
+    private Thread protectThread;
+    private File protectSocketFile;
+    private volatile boolean started = false;
+
+    public static void ensureStarted(Context ctx) {
+        Intent i = new Intent(ctx, WouldVpnService.class);
+        i.setAction(ACTION_START);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ctx.startForegroundService(i);
+        } else {
+            ctx.startService(i);
+        }
+    }
+
+    public static void stopService(Context ctx) {
+        Intent i = new Intent(ctx, WouldVpnService.class);
+        i.setAction(ACTION_STOP);
+        ctx.startService(i);
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) {
+                NotificationChannel ch = new NotificationChannel(
+                    CHANNEL_ID,
+                    "Would Discord (Без VPN)",
+                    NotificationManager.IMPORTANCE_LOW
+                );
+                ch.setShowBadge(false);
+                nm.createNotificationChannel(ch);
+            }
+        }
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent != null ? intent.getAction() : ACTION_START;
+        if (ACTION_STOP.equals(action)) {
+            stopTunnel();
+            return START_NOT_STICKY;
+        }
+        startTunnel();
+        return START_STICKY;
+    }
+
+    private synchronized void startTunnel() {
+        if (started) return;
+        lastError = null;
+        try {
+            Notification.Builder nb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, CHANNEL_ID)
+                : new Notification.Builder(this);
+            Intent launchIntent = getPackageManager().getLaunchIntentForPackage(getPackageName());
+            PendingIntent contentIntent = launchIntent != null
+                ? PendingIntent.getActivity(
+                    this,
+                    0,
+                    launchIntent,
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+                )
+                : null;
+            Notification.Builder builderNotif = nb
+                .setContentTitle("Would Discord")
+                .setContentText("Встроенный обход блокировок активен (ByeDPI)")
+                .setSmallIcon(getApplicationInfo().icon)
+                .setOngoing(true);
+            if (contentIntent != null) {
+                builderNotif.setContentIntent(contentIntent);
+            }
+            Notification notif = builderNotif.build();
+
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(NOTIF_ID, notif);
+            }
+
+            String protectPath = startProtectServer();
+            proxy.start(protectPath);
+            try {
+                Thread.sleep(150);
+            } catch (InterruptedException ignored) {
+            }
+
+            Builder builder = new Builder()
+                .setSession("Would Discord")
+                .addAddress("10.10.10.10", 32)
+                .addRoute("0.0.0.0", 0)
+                .addDnsServer("1.1.1.1")
+                .addDnsServer("8.8.8.8")
+                .setMtu(8500);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                builder.setMetered(false);
+            }
+
+            try {
+                builder.addAllowedApplication(getPackageName());
+            } catch (PackageManager.NameNotFoundException ignored) {
+            }
+
+            tunFd = builder.establish();
+            if (tunFd == null) {
+                throw new IllegalStateException("VPN establish() returned null");
+            }
+
+            File cfg = new File(getCacheDir(), "would-tun2socks.yml");
+            String yaml = "misc:\n" +
+                "  task-stack-size: 81920\n" +
+                "socks5:\n" +
+                "  mtu: 8500\n" +
+                "  address: 127.0.0.1\n" +
+                "  port: 1080\n" +
+                "  udp: udp\n";
+            try (FileOutputStream fos = new FileOutputStream(cfg)) {
+                fos.write(yaml.getBytes(StandardCharsets.UTF_8));
+            }
+
+            TProxyService.TProxyStartService(cfg.getAbsolutePath(), tunFd.getFd());
+            started = true;
+            isRunning = true;
+        } catch (Throwable t) {
+            lastError = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+            stopTunnel();
+        }
+    }
+
+    private String startProtectServer() throws Exception {
+        stopProtectServer();
+        protectSocketFile = new File(getCacheDir(), "byedpi_protect.sock");
+        if (protectSocketFile.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            protectSocketFile.delete();
+        }
+        String path = protectSocketFile.getAbsolutePath();
+        protectBoundSocket = new LocalSocket(LocalSocket.SOCKET_STREAM);
+        protectBoundSocket.bind(new LocalSocketAddress(path, LocalSocketAddress.Namespace.FILESYSTEM));
+        protectServer = new LocalServerSocket(protectBoundSocket.getFileDescriptor());
+
+        protectThread = new Thread(() -> {
+            LocalServerSocket srv = protectServer;
+            while (srv != null && !Thread.currentThread().isInterrupted()) {
+                LocalSocket conn = null;
+                try {
+                    conn = srv.accept();
+                    // Read the 1-byte trigger so ancillary FDs are populated
+                    //noinspection ResultOfMethodCallIgnored
+                    conn.getInputStream().read();
+                    FileDescriptor[] fds = conn.getAncillaryFileDescriptors();
+                    if (fds != null) {
+                        for (FileDescriptor fd : fds) {
+                            if (fd == null) continue;
+                            try {
+                                int raw = extractRawFd(fd);
+                                if (raw >= 0) {
+                                    protect(raw);
+                                }
+                            } finally {
+                                try {
+                                    Os.close(fd);
+                                } catch (Throwable ignored) {
+                                }
+                            }
+                        }
+                    }
+                    conn.getOutputStream().write(0);
+                    conn.getOutputStream().flush();
+                } catch (Throwable ignored) {
+                    if (protectServer == null) break;
+                } finally {
+                    if (conn != null) {
+                        try {
+                            conn.close();
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            }
+        }, "WouldProtectServer");
+        protectThread.setDaemon(true);
+        protectThread.start();
+        return path;
+    }
+
+    private static int extractRawFd(FileDescriptor fd) {
+        try {
+            return (int) FileDescriptor.class.getMethod("getInt$").invoke(fd);
+        } catch (Throwable ignored) {
+        }
+        try {
+            Field f = FileDescriptor.class.getDeclaredField("descriptor");
+            f.setAccessible(true);
+            return f.getInt(fd);
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
+    private void stopProtectServer() {
+        LocalServerSocket srv = protectServer;
+        protectServer = null;
+        if (srv != null) {
+            try {
+                srv.close();
+            } catch (Throwable ignored) {
+            }
+        }
+        if (protectBoundSocket != null) {
+            try {
+                protectBoundSocket.close();
+            } catch (Throwable ignored) {
+            }
+            protectBoundSocket = null;
+        }
+        if (protectThread != null) {
+            protectThread.interrupt();
+            protectThread = null;
+        }
+        if (protectSocketFile != null && protectSocketFile.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            protectSocketFile.delete();
+        }
+    }
+
+    private synchronized void stopTunnel() {
+        started = false;
+        isRunning = false;
+        try {
+            TProxyService.TProxyStopService();
+        } catch (Throwable ignored) {
+        }
+        if (tunFd != null) {
+            try {
+                tunFd.close();
+            } catch (Throwable ignored) {
+            }
+            tunFd = null;
+        }
+        proxy.stop();
+        stopProtectServer();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+        } else {
+            @SuppressWarnings("deprecation")
+            boolean ignored = true;
+            stopForeground(true);
+        }
+        stopSelf();
+    }
+
+    @Override
+    public void onRevoke() {
+        stopTunnel();
+        super.onRevoke();
+    }
+
+    @Override
+    public void onDestroy() {
+        stopTunnel();
+        super.onDestroy();
+    }
+}

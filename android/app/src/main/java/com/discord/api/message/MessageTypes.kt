@@ -1,0 +1,111 @@
+package com.discord.api.message
+
+/**
+ * Values of [Message.type].
+ *
+ * Non-negative values come from the gateway; negative values are client-local states used for
+ * messages that never reached (or never will reach) the server.
+ */
+object MessageTypes {
+    const val LOCAL_AUTOMOD_BLOCKED_MESSAGE = -8
+    const val LOCAL_THREAD_STARTER_MESSAGE_NOT_FOUND = -7
+    const val LOCAL_CAPTCHA_REQUIRED = -6
+    const val LOCAL_APPLICATION_COMMAND = -5
+    const val LOCAL_APPLICATION_COMMAND_SEND_FAILED = -4
+    const val LOCAL_INVALID_ATTACHMENTS = -3
+    const val LOCAL_SEND_FAILED = -2
+    const val LOCAL = -1
+
+    const val DEFAULT = 0
+    const val RECIPIENT_ADD = 1
+    const val RECIPIENT_REMOVE = 2
+    const val CALL = 3
+    const val CHANNEL_NAME_CHANGE = 4
+    const val CHANNEL_ICON_CHANGE = 5
+    const val CHANNEL_PINNED_MESSAGE = 6
+    const val USER_JOIN = 7
+    const val USER_PREMIUM_GUILD_SUBSCRIPTION = 8
+    const val USER_PREMIUM_GUILD_SUBSCRIPTION_TIER_1 = 9
+    const val USER_PREMIUM_GUILD_SUBSCRIPTION_TIER_2 = 10
+    const val USER_PREMIUM_GUILD_SUBSCRIPTION_TIER_3 = 11
+    const val CHANNEL_FOLLOW_ADD = 12
+    const val GUILD_STREAM = 13
+    const val GUILD_DISCOVERY_DISQUALIFIED = 14
+    const val GUILD_DISCOVERY_REQUALIFIED = 15
+    const val GUILD_DISCOVERY_GRACE_PERIOD_INITIAL_WARNING = 16
+    const val GUILD_DISCOVERY_GRACE_PERIOD_FINAL_WARNING = 17
+    const val THREAD_CREATED = 18
+    const val REPLY = 19
+    const val CHAT_INPUT_COMMAND = 20
+    const val THREAD_STARTER_MESSAGE = 21
+    const val GUILD_INVITE_REMINDER = 22
+    const val CONTEXT_MENU_COMMAND = 23
+    const val AUTOMOD_SYSTEM_MESSAGE = 24
+    const val ROLE_SUBSCRIPTION_PURCHASE_MESSAGE = 25
+    const val INTERACTION_PREMIUM_UPSELL = 26
+    const val STAGE_START = 27
+    const val STAGE_END = 28
+    const val STAGE_SPEAKER = 29
+    const val STAGE_RAISE_HAND = 30
+    const val STAGE_TOPIC = 31
+    const val GUILD_APPLICATION_PREMIUM_SUBSCRIPTION = 32
+    const val PRIVATE_CHANNEL_INTEGRATION_ADDED = 33
+    const val PRIVATE_CHANNEL_INTEGRATION_REMOVED = 34
+    const val PREMIUM_REFERRAL = 35
+    const val GUILD_INCIDENT_ALERT_MODE_ENABLED = 36
+    const val GUILD_INCIDENT_ALERT_MODE_DISABLED = 37
+    const val GUILD_INCIDENT_REPORT_RAID = 38
+    const val GUILD_INCIDENT_REPORT_FALSE_ALARM = 39
+    const val GUILD_DEADCHAT_REVIVE_PROMPT = 40
+    const val CUSTOM_GIFT = 41
+    const val GUILD_GAMING_STATS_PROMPT = 42
+    const val PURCHASE_NOTIFICATION = 44
+    const val VOICE_HANGOUT_INVITE = 45
+    const val POLL_RESULT = 46
+    const val CHANGELOG = 47
+    const val NITRO_NOTIFICATION = 48
+    const val CHANNEL_LINKED_TO_LOBBY = 49
+    const val GIFTING_PROMPT = 50
+    const val IN_GAME_MESSAGE_NUX = 51
+    const val GUILD_JOIN_REQUEST_ACCEPT_NOTIFICATION = 52
+    const val GUILD_JOIN_REQUEST_REJECT_NOTIFICATION = 53
+    const val GUILD_JOIN_REQUEST_WITHDRAWN_NOTIFICATION = 54
+    const val HD_STREAMING_UPGRADED = 55
+    const val CHAT_WALLPAPER_SET = 56
+    const val CHAT_WALLPAPER_REMOVED = 57
+    const val REPORT_TO_MOD_DELETED_MESSAGE = 58
+    const val REPORT_TO_MOD_TIMEOUT_USER = 59
+    const val REPORT_TO_MOD_KICK_USER = 60
+    const val REPORT_TO_MOD_BAN_USER = 61
+    const val REPORT_TO_MOD_CLOSED_REPORT = 62
+    const val EMOJI_ADDED = 63
+    const val PREMIUM_GROUP_INVITE = 64
+    const val VOICE_SESSION = 65
+    const val GUILD_BOOST_UPSELL = 66
+    const val FRIEND_REQUEST_ACCEPTED = 67
+    const val MEDIA_MENTION_MESSAGE = 68
+
+    /** `MessageTypesSets.REPLYABLE`: system notices you may still reply to. */
+    val REPLYABLE = setOf(
+        DEFAULT, USER_JOIN, REPLY, CHAT_INPUT_COMMAND, CONTEXT_MENU_COMMAND, AUTOMOD_SYSTEM_MESSAGE,
+        ROLE_SUBSCRIPTION_PURCHASE_MESSAGE, GUILD_APPLICATION_PREMIUM_SUBSCRIPTION,
+        PRIVATE_CHANNEL_INTEGRATION_ADDED, PRIVATE_CHANNEL_INTEGRATION_REMOVED, PREMIUM_REFERRAL,
+        GUILD_INCIDENT_ALERT_MODE_ENABLED, GUILD_INCIDENT_ALERT_MODE_DISABLED,
+        GUILD_INCIDENT_REPORT_RAID, GUILD_INCIDENT_REPORT_FALSE_ALARM,
+        GUILD_DEADCHAT_REVIVE_PROMPT, CUSTOM_GIFT, GUILD_GAMING_STATS_PROMPT, VOICE_HANGOUT_INVITE,
+        POLL_RESULT,
+    )
+
+    /** `MessageTypesSets.USER_MESSAGE`: types that render as an ordinary authored message. */
+    val USER_MESSAGE = setOf(
+        DEFAULT,
+        REPLY,
+        CHAT_INPUT_COMMAND,
+        CONTEXT_MENU_COMMAND,
+        INTERACTION_PREMIUM_UPSELL,
+        CUSTOM_GIFT,
+        VOICE_HANGOUT_INVITE,
+        CHANGELOG,
+        MEDIA_MENTION_MESSAGE,
+    )
+}

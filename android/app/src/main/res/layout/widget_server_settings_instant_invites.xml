@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.CoordinatorLayout.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" app:layout_behavior="@string/appbar_scrolling_view_behavior" style="@style/UiKit.ViewGroup.LinearLayout">
+        <LinearLayout android:id="@+id/server_settings_instant_invites_pause_container" android:visibility="gone" style="@style/UiKit.ViewGroup.LinearLayout">
+            <com.discord.views.CheckedSetting android:id="@+id/server_settings_instant_invites_pause" app:cs_text="@string/disable_invites" app:cs_view_type="check" style="@style/UiKit.CheckedSetting.Themed"/>
+            <View style="@style/UiKit.Settings.Divider"/>
+        </LinearLayout>
+        <com.discord.app.AppViewFlipper android:id="@+id/server_settings_instant_invites_view_flipper" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <ProgressBar android:layout_gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:indeterminate="true"/>
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/server_settings_instant_invites_recycler" android:paddingTop="4dp" android:scrollbars="vertical" android:layout_height="match_parent" style="@style/UiKit.ViewGroup.RecyclerView"/>
+            <LinearLayout android:gravity="center" android:layout_gravity="center" android:layout_margin="16dp" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:id="@+id/no_invites_header" android:text="@string/no_invites_label" android:textAllCaps="true" app:drawableTopCompat="@drawable/asset_empty_no_invites" style="@style/UiKit.TextView.NoResults"/>
+                <TextView android:gravity="center" android:id="@+id/no_invites_body" android:layout_marginTop="8dp" android:text="@string/no_invites_body" style="@style/UiKit.TextView"/>
+            </LinearLayout>
+        </com.discord.app.AppViewFlipper>
+    </LinearLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:drawable="@drawable/res_0x7f080087_sparkle_yellow_animated_vector__0">
+    <target android:name="yellow_sparkle_group" android:animation="@drawable/res_0x7f080088_sparkle_yellow_animated_vector__1"/>
+    <target android:name="blue_sparkle_group" android:animation="@drawable/res_0x7f080089_sparkle_yellow_animated_vector__2"/>
+</animated-vector>

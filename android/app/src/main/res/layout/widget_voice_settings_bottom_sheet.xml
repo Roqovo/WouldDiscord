@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/voice_settings_sheet_container"
+    android:background="?attr/colorBackgroundPrimary"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    style="@style/UiKit.ViewGroup.NestedScrollView">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="16dp">
+
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/drawable_voice_panel_handle" />
+
+        <TextView
+            android:id="@+id/voice_settings_sheet_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_horizontal"
+            android:text="@string/voice"
+            style="@style/UiKit.TextView.H2" />
+
+        <TextView
+            android:id="@+id/voice_settings_sheet_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="4dp"
+            android:gravity="center_horizontal"
+            android:textColor="?attr/colorTextMuted"
+            android:visibility="gone"
+            style="@style/UiKit.TextView.Subtext" />
+
+        <LinearLayout
+            android:id="@+id/voice_settings_e2ee"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/drawable_voice_e2ee_pill"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="4dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_lock_white_a60_16dp"
+                android:tint="@color/status_green_500" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:text="@string/e2ee_end_to_end_encrypted"
+                android:textColor="@color/status_green_500"
+                style="@style/UiKit.TextView.Subtext" />
+        </LinearLayout>
+
+        <Space android:layout_width="match_parent" android:layout_height="16dp" />
+
+        <LinearLayout
+            android:id="@+id/voice_settings_channel_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:background="@drawable/drawable_voice_settings_group"
+            android:orientation="vertical">
+
+            <include android:id="@+id/voice_settings_channel_settings" layout="@layout/view_voice_settings_row" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/voice_settings_options_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/drawable_voice_settings_group"
+            android:orientation="vertical">
+
+            <include android:id="@+id/voice_settings_activities" layout="@layout/view_voice_settings_row" />
+            <View android:id="@+id/voice_settings_activities_divider" style="@style/VoiceSettings.Divider" />
+            <include android:id="@+id/voice_settings_menu_voice_settings" layout="@layout/view_voice_settings_row" />
+            <View android:id="@+id/voice_settings_menu_voice_settings_divider" style="@style/VoiceSettings.Divider" />
+            <include android:id="@+id/voice_settings_deafen" layout="@layout/view_voice_settings_switch_row" />
+            <View android:id="@+id/voice_settings_audio_output_divider" style="@style/VoiceSettings.Divider" />
+            <include android:id="@+id/voice_settings_audio_output" layout="@layout/view_voice_settings_row" />
+            <View android:id="@+id/voice_settings_video_divider" style="@style/VoiceSettings.Divider" />
+            <include android:id="@+id/voice_settings_toggle_video_participants" layout="@layout/view_voice_settings_switch_row" />
+            <View android:id="@+id/voice_settings_self_video_divider" style="@style/VoiceSettings.Divider" />
+            <include android:id="@+id/voice_settings_show_self_video" layout="@layout/view_voice_settings_switch_row" />
+            <View android:id="@+id/voice_settings_privacy_code_divider" style="@style/VoiceSettings.Divider" />
+            <include android:id="@+id/voice_settings_privacy_code" layout="@layout/view_voice_settings_row" />
+        </LinearLayout>
+
+        <include
+            android:id="@+id/voice_settings_noise_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="24dp"
+            layout="@layout/view_voice_noise_options" />
+
+        <LinearLayout
+            android:id="@+id/voice_settings_voice_settings_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/drawable_voice_settings_group"
+            android:orientation="vertical">
+
+            <include android:id="@+id/voice_settings_voice_settings_row" layout="@layout/view_voice_settings_row" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/voice_settings_members_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="8dp"
+            android:textColor="?attr/colorTextMuted"
+            style="@style/UiKit.TextView.Semibold" />
+
+        <LinearLayout
+            android:id="@+id/voice_settings_members_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:background="@drawable/drawable_voice_settings_group"
+            android:orientation="vertical">
+
+            <include android:id="@+id/voice_settings_invite" layout="@layout/view_voice_settings_row" />
+
+            <LinearLayout
+                android:id="@+id/voice_settings_members"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

@@ -7,9 +7,16 @@ Thumbs.db
 files.zip
 Would Discord.lnk
 android/.gradle/
+android/.kotlin/
+android/.buildlock/
+android/local.properties
 android/build/
 android/app/build/
-android/app/src/main/assets/would/
+android/plugin-api/build/
+android/plugin-gradle/build/
+android/cache-codegen/build/
+android/baselineprofile/build/
+android/app/google-services.json
 android-native/xposed-module/.gradle/
 android-native/xposed-module/app/build/
 android-native/xposed-module/app/libs/

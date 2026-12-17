@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:icon="@drawable/ic_search_white_24dp" android:id="@+id/menu_settings_search" android:orderInCategory="0" android:title="@string/search" app:iconTint="?attr/colorInteractiveNormal" app:showAsAction="ifRoom"/>
+    <item android:icon="@drawable/ic_people_white_24dp" android:id="@+id/menu_settings_switch_accounts" android:orderInCategory="0" android:title="@string/switch_accounts_menu_item_title" app:iconTint="?attr/colorInteractiveNormal" app:showAsAction="ifRoom"/>
+    <item android:icon="@drawable/ic_exit_to_app_light_24dp" android:id="@+id/menu_settings_log_out" android:orderInCategory="1" android:title="@string/logout" app:iconTint="?attr/colorInteractiveNormal" app:showAsAction="ifRoom"/>
+    <item android:id="@+id/menu_settings_debugging" android:orderInCategory="2" android:title="@string/debug" app:showAsAction="never"/>
+</menu>

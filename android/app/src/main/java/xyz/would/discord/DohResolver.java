@@ -262,6 +262,6 @@ public final class DohResolver {
     }
 
     private static boolean isPoisonedIp(String ip) {
-        return ip.startsWith("127.") || ip.startsWith("0.") || ip.startsWith("10.") || ip.startsWith("192.168.");
+        return WouldSecurity.INSTANCE.isPrivateOrReservedIp(ip);
     }
 }

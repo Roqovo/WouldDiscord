@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The search pill and square buttons under the guild name: a soft translucent fill, no outline. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/colorBackgroundModifierSelected"/>
+    <corners android:radius="8dp"/>
+</shape>

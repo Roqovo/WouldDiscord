@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:drawable="@drawable/res_0x7f08003a_ic_network_connecting_animated_vector_light__0">
+    <target android:name="one" android:animation="@drawable/res_0x7f08003b_ic_network_connecting_animated_vector_light__1"/>
+    <target android:name="two" android:animation="@drawable/res_0x7f08003c_ic_network_connecting_animated_vector_light__2"/>
+    <target android:name="three" android:animation="@drawable/res_0x7f08003d_ic_network_connecting_animated_vector_light__3"/>
+    <target android:name="three" android:animation="@drawable/res_0x7f08003e_ic_network_connecting_animated_vector_light__4"/>
+</animated-vector>

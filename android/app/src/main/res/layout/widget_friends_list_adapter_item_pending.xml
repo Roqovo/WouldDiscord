@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/FriendsList.FriendsItem">
+    <com.discord.views.VitoImageView android:id="@+id/friends_list_item_avatar" android:importantForAccessibility="no" style="@style/FriendsList.FriendsItem.Avatar"/>
+    <com.discord.views.AvatarDecorationView android:id="@+id/friends_list_item_avatar_decoration" android:layout_width="0dp" android:layout_height="0dp" android:importantForAccessibility="no" app:avd_target="@id/friends_list_item_avatar"/>
+    <com.discord.views.StatusView android:id="@+id/friends_list_item_status" android:layout_alignBottom="@+id/friends_list_item_avatar" android:layout_alignEnd="@+id/friends_list_item_avatar" app:sv_background_color="?attr/colorPrimary" app:sv_border_width="2dp" app:sv_corner_radius="4dp" style="@style/FriendsList.FriendsItem.Status"/>
+    <LinearLayout android:id="@+id/friends_list_item_text" android:layout_toStartOf="@+id/friends_list_item_buttons_wrap" android:layout_toEndOf="@+id/friends_list_item_avatar" style="@style/FriendsList.FriendsItem.Text">
+        <TextView android:id="@+id/friends_list_item_name" android:text="@string/sample_user_name" style="@style/FriendsList.FriendsItem.Name"/>
+        <com.discord.utilities.view.text.SimpleDraweeSpanTextView android:id="@+id/friends_list_item_activity" android:text="@string/sample_user_presence" style="@style/FriendsList.FriendsItem.Activity"/>
+        <TextView android:id="@+id/friends_list_item_note" android:drawableStart="@drawable/ic_friend_request_note_quote_12dp" android:drawablePadding="4dp" android:ellipsize="end" android:gravity="center_vertical" android:textStyle="italic" android:visibility="gone" style="@style/FriendsList.FriendsItem.Activity"/>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/friends_list_item_buttons_wrap" style="@style/FriendsList.FriendsItem.ButtonsWrap">
+        <androidx.appcompat.widget.AppCompatImageView android:id="@+id/friends_list_item_accept_button" android:layout_marginEnd="8dp" app:srcCompat="@drawable/ic_check_green_24dp" style="@style/FriendsList.FriendsItem.ActionButton"/>
+        <androidx.appcompat.widget.AppCompatImageView android:id="@+id/friends_list_item_decline_button" android:layout_marginStart="8dp" app:srcCompat="@drawable/ic_close_white_24dp" app:tint="@color/status_red" style="@style/FriendsList.FriendsItem.ActionButton"/>
+    </LinearLayout>
+</RelativeLayout>

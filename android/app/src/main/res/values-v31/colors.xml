@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="material_you_accent">@android:color/system_accent1_300</color>
+    <color name="material_you_accent_secondary">@android:color/system_accent2_300</color>
+    <color name="material_you_background_floating">@android:color/system_neutral1_700</color>
+    <color name="material_you_background_primary">@android:color/system_neutral1_800</color>
+    <color name="material_you_background_secondary">@android:color/system_neutral1_900</color>
+    <color name="material_you_background_tertiary">@android:color/system_neutral1_900</color>
+    <color name="material_you_text_normal">@android:color/system_neutral2_100</color>
+    <color name="material_you_text_muted">@android:color/system_neutral2_200</color>
+    <color name="material_you_text_subtle">@android:color/system_neutral1_200</color>
+    <color name="material_you_modifier">@android:color/system_neutral2_600</color>
+    <color name="material_you_muted_badge">@android:color/system_neutral2_500</color>
+</resources>

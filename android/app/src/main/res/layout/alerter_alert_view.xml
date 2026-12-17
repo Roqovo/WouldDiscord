@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/flClickShield" android:background="@android:color/transparent" android:clickable="false" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:orientation="vertical" android:id="@+id/llAlertBackground" android:background="@android:color/transparent" android:paddingTop="@dimen/alerter_padding_half" android:paddingBottom="@dimen/alerter_padding_half" android:focusable="true" android:clickable="true" android:clipToPadding="false" android:paddingStart="8dp" android:paddingEnd="8dp" style="@style/AlertStyle">
+        <ViewStub android:id="@+id/vAlertContentContainer" android:inflatedId="@+id/vAlertContentContainer" android:layout_width="match_parent" android:layout_height="match_parent"/>
+        <LinearLayout android:gravity="end" android:orientation="horizontal" android:id="@+id/llButtonContainer" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    </LinearLayout>
+</FrameLayout>

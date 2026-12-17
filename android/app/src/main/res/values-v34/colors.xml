@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="material_you_background_floating">@android:color/system_surface_container_highest_dark</color>
+    <color name="material_you_background_primary">@android:color/system_surface_container_high_dark</color>
+    <color name="material_you_background_secondary">@android:color/system_surface_container_dark</color>
+    <color name="material_you_background_tertiary">@android:color/system_surface_container_low_dark</color>
+    <color name="material_you_text_normal">@android:color/system_on_surface_dark</color>
+    <color name="material_you_text_muted">@android:color/system_on_surface_variant_dark</color>
+    <color name="material_you_text_subtle">@android:color/system_outline_dark</color>
+    <color name="material_you_modifier">@android:color/system_outline_variant_dark</color>
+    <color name="material_you_muted_badge">@android:color/system_outline_dark</color>
+</resources>

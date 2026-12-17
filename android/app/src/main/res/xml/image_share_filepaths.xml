@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="image_provider_images" path="image_provider/"/>
+    <files-path name="verified_app_updates" path="updates/"/>
+    <files-path name="plugin_installs" path="plugin_installs/"/>
+    <!--
+      Camera capture writes to getExternalFilesDir(DIRECTORY_PICTURES)/<packageName>, which the
+      files-path entry above does not cover, so FileProvider.getUriForFile threw
+      IllegalArgumentException on every capture.
+
+      Scoped to Pictures/ deliberately. res/xml/file_paths.xml also covers this path, but only via
+      <external-path path="."/>, which would expose the whole of external storage through this
+      provider.
+    -->
+    <external-files-path name="image_provider_captures" path="Pictures/"/>
+    <!-- Debug-log exports handed to the share sheet; nothing else in the cache is reachable. -->
+    <cache-path name="debug_logs" path="debug_logs/"/>
+    <!-- Exported custom themes handed to the share sheet. -->
+    <cache-path name="theme_exports" path="theme_exports/"/>
+</paths>

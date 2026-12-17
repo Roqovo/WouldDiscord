@@ -1,0 +1,161 @@
+[versions]
+agp = "9.2.1"
+kotlin = "2.2.10"
+# KSP 2.3+ is not tied to a Kotlin compiler version and supports AGP 9 built-in Kotlin.
+ksp = "2.3.12"
+composeBom = "2026.12.00"
+activityCompose = "1.13.0"
+coreKtx = "1.18.0"
+junit = "4.13.2"
+junitVersion = "1.3.0"
+espressoCore = "3.7.0"
+lifecycleRuntimeKtx = "2.11.0"
+appcompat = "1.8.0"
+fragment = "1.8.9"
+material = "1.14.0"
+photoeditor = "3.1.0"
+androidsvg = "1.4"
+cardview = "1.0.0"
+constraintlayout = "2.2.2"
+dynamicanimation = "1.1.0"
+exoplayer = "2.19.1"
+flexbox = "3.0.0"
+fresco = "3.7.0"
+lottie = "6.7.1"
+apng = "1.12.0"
+preference = "1.2.1"
+recyclerview = "1.4.0"
+swiperefreshlayout = "1.2.0"
+viewpager2 = "1.1.0"
+browser = "1.10.0"
+webkit = "1.15.0"
+cameraview = "2.7.2"
+camerakit = "1.0.0-beta3.10"
+colorpicker = "1.1.0"
+flexinput = "0.10.9"
+ucrop = "2.2.6"
+androidndkgif = "1.0.1"
+zxingScanner = "1.9.8"
+zstd = "1.5.7-15"
+rxjava = "1.3.8"
+rxandroid = "1.2.1"
+simpleast = "2.8.0"
+firebaseMessaging = "25.1.1"
+protobufJava = "4.35.1"
+googleServices = "4.5.0"
+gson = "2.14.0"
+kryo = "4.0.2"
+okhttp = "5.5.0"
+okio = "3.18.1"
+persistentCookieJar = "v1.0.1"
+retrofit = "3.0.0"
+realtimeBlurView = "82df3520b4"
+work = "2.11.2"
+kronos = "0.0.1-alpha11"
+playServicesAdsIdentifier = "18.3.0"
+desugarJdkLibs = "2.1.5"
+streamsupportCfuture = "1.7.4"
+inferAnnotation = "0.18.0"
+androidxTestCore = "1.7.0"
+androidxTestRunner = "1.7.0"
+androidxTestRules = "1.7.0"
+androidxTestOrchestrator = "1.6.1"
+workTesting = "2.11.2"
+baselineProfile = "1.5.0-rc01"
+profileInstaller = "1.4.1"
+uiautomator = "2.4.0"
+
+[libraries]
+ksp-api = { group = "com.google.devtools.ksp", name = "symbol-processing-api", version.ref = "ksp" }
+android-gradle-plugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
+androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
+material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+photoeditor = { group = "com.burhanrashid52", name = "photoeditor", version.ref = "photoeditor" }
+androidsvg = { group = "com.caverock", name = "androidsvg-aar", version.ref = "androidsvg" }
+androidx-cardview = { group = "androidx.cardview", name = "cardview", version.ref = "cardview" }
+androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
+androidx-dynamicanimation = { group = "androidx.dynamicanimation", name = "dynamicanimation", version.ref = "dynamicanimation" }
+androidx-preference-ktx = { group = "androidx.preference", name = "preference-ktx", version.ref = "preference" }
+androidx-recyclerview = { group = "androidx.recyclerview", name = "recyclerview", version.ref = "recyclerview" }
+androidx-swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "swiperefreshlayout", version.ref = "swiperefreshlayout" }
+androidx-viewpager2 = { group = "androidx.viewpager2", name = "viewpager2", version.ref = "viewpager2" }
+exoplayer-core = { group = "com.google.android.exoplayer", name = "exoplayer-core", version.ref = "exoplayer" }
+exoplayer-ui = { group = "com.google.android.exoplayer", name = "exoplayer-ui", version.ref = "exoplayer" }
+flexbox = { group = "com.google.android.flexbox", name = "flexbox", version.ref = "flexbox" }
+fresco = { group = "com.facebook.fresco", name = "fresco", version.ref = "fresco" }
+fresco-drawee-span = { group = "com.facebook.fresco", name = "drawee-span", version.ref = "fresco" }
+fresco-vito-source = { group = "com.facebook.fresco", name = "vito-source", version.ref = "fresco" }
+fresco-vito-options = { group = "com.facebook.fresco", name = "vito-options", version.ref = "fresco" }
+fresco-vito-core = { group = "com.facebook.fresco", name = "vito-core", version.ref = "fresco" }
+fresco-vito-core-java-impl = { group = "com.facebook.fresco", name = "vito-core-java-impl", version.ref = "fresco" }
+fresco-vito-provider = { group = "com.facebook.fresco", name = "vito-provider", version.ref = "fresco" }
+fresco-vito-view = { group = "com.facebook.fresco", name = "vito-view", version.ref = "fresco" }
+fresco-middleware = { group = "com.facebook.fresco", name = "middleware", version.ref = "fresco" }
+fresco-animated-gif = { group = "com.facebook.fresco", name = "animated-gif", version.ref = "fresco" }
+fresco-animated-base = { group = "com.facebook.fresco", name = "animated-base", version.ref = "fresco" }
+fresco-animated-webp = { group = "com.facebook.fresco", name = "animated-webp", version.ref = "fresco" }
+lottie = { group = "com.airbnb.android", name = "lottie", version.ref = "lottie" }
+apng = { group = "com.linecorp", name = "apng", version.ref = "apng" }
+androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
+androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+cameraview = { group = "com.otaliastudios", name = "cameraview", version.ref = "cameraview" }
+camerakit = { group = "com.github.CameraKit", name = "camerakit-android", version.ref = "camerakit" }
+colorpicker = { group = "com.jaredrummler", name = "colorpicker", version.ref = "colorpicker" }
+flexinput = { group = "com.github.lytefast", name = "flex-input", version.ref = "flexinput" }
+ucrop = { group = "com.github.yalantis", name = "ucrop", version.ref = "ucrop" }
+androidndkgif = { group = "io.github.waynejo", name = "androidndkgif", version.ref = "androidndkgif" }
+zxing-scanner = { group = "me.dm7.barcodescanner", name = "zxing", version.ref = "zxingScanner" }
+zstd = { group = "com.github.luben", name = "zstd-jni", version.ref = "zstd" }
+rxjava = { group = "io.reactivex", name = "rxjava", version.ref = "rxjava" }
+rxandroid = { group = "io.reactivex", name = "rxandroid", version.ref = "rxandroid" }
+simpleast = { group = "com.github.discord", name = "SimpleAST", version.ref = "simpleast" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging", version.ref = "firebaseMessaging" }
+protobuf-java = { group = "com.google.protobuf", name = "protobuf-java", version.ref = "protobufJava" }
+gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
+kryo = { group = "com.esotericsoftware", name = "kryo", version.ref = "kryo" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
+okio = { group = "com.squareup.okio", name = "okio", version.ref = "okio" }
+persistent-cookie-jar = { group = "com.github.franmontiel", name = "PersistentCookieJar", version.ref = "persistentCookieJar" }
+retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
+retrofit-adapter-rxjava = { group = "com.squareup.retrofit2", name = "adapter-rxjava", version.ref = "retrofit" }
+retrofit-converter-gson = { group = "com.squareup.retrofit2", name = "converter-gson", version.ref = "retrofit" }
+realtime-blur-view = { group = "com.github.mmin18", name = "RealtimeBlurView", version.ref = "realtimeBlurView" }
+androidx-work-runtime = { group = "androidx.work", name = "work-runtime", version.ref = "work" }
+kronos-android = { group = "com.lyft.kronos", name = "kronos-android", version.ref = "kronos" }
+play-services-ads-identifier = { group = "com.google.android.gms", name = "play-services-ads-identifier", version.ref = "playServicesAdsIdentifier" }
+desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugarJdkLibs" }
+# CompletableFuture is API 24 and core library desugaring does not rewrite it; minSdk is 23.
+streamsupport-cfuture = { group = "net.sourceforge.streamsupport", name = "streamsupport-cfuture", version.ref = "streamsupportCfuture" }
+infer-annotation = { group = "com.facebook.infer.annotation", name = "infer-annotation", version.ref = "inferAnnotation" }
+androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
+androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "androidxTestRules" }
+androidx-test-orchestrator = { group = "androidx.test", name = "orchestrator", version.ref = "androidxTestOrchestrator" }
+androidx-work-testing = { group = "androidx.work", name = "work-testing", version.ref = "workTesting" }
+androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "baselineProfile" }
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileInstaller" }
+androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+
+[plugins]
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+android-test = { id = "com.android.test", version.ref = "agp" }
+androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineProfile" }
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
+

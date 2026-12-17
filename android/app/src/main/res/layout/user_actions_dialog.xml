@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="wrap_content" android:minWidth="220dp" style="@style/UiKit.Dialog.Container">
+    <LinearLayout android:id="@+id/user_actions_dialog_primary_group" style="@style/UiKit.ViewGroup.LinearLayout">
+        <TextView android:id="@+id/user_actions_dialog_view_main_profile_item" android:text="@string/view_main_profile" app:drawableStartCompat="?attr/ic_person" style="@style/UserActions.Item"/>
+        <TextView android:id="@+id/user_actions_dialog_view_server_profile_item" android:text="@string/view_server_profile" app:drawableStartCompat="?attr/ic_person" style="@style/UserActions.Item"/>
+        <TextView android:id="@+id/user_actions_dialog_friend_nickname_item" android:text="@string/add_friend_nickname" app:drawableStartCompat="?attr/ic_edit" style="@style/UserActions.Item"/>
+        <TextView android:id="@+id/user_actions_dialog_copy_username_item" android:text="@string/copy_username" app:drawableStartCompat="?attr/ic_copy" style="@style/UserActions.Item"/>
+        <TextView android:id="@+id/user_actions_dialog_copy_link_item" android:text="@string/copy_link" app:drawableStartCompat="?attr/ic_copy" style="@style/UserActions.Item"/>
+        <TextView android:id="@+id/user_actions_dialog_copy_id_item" android:text="@string/copy_id" app:drawableStartCompat="?attr/ic_copy" style="@style/UserActions.Item"/>
+        <TextView android:id="@+id/user_actions_dialog_apps_item" android:visibility="gone" android:text="@string/apps" app:drawableStartCompat="@drawable/ic_slash_command_24dp" style="@style/UserActions.Item"/>
+        <LinearLayout android:id="@+id/plugin_context_menu_items" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    </LinearLayout>
+
+    <View android:id="@+id/user_actions_dialog_group_separator" style="@style/UiKit.Divider"/>
+
+    <LinearLayout android:id="@+id/user_actions_dialog_relationship_group" style="@style/UiKit.ViewGroup.LinearLayout">
+        <TextView android:id="@+id/user_actions_dialog_ignore_item" android:text="@string/ignore" app:drawableStartCompat="?attr/ic_user_actions_block" style="@style/UserActions.Item"/>
+        <TextView android:id="@+id/user_actions_dialog_unignore_item" android:text="@string/unignore" app:drawableStartCompat="?attr/ic_user_actions_unblock" style="@style/UserActions.Item"/>
+        <TextView android:id="@+id/user_actions_dialog_unblock_item" android:text="@string/unblock" app:drawableStartCompat="?attr/ic_user_actions_unblock" style="@style/UserActions.Item"/>
+        <TextView android:id="@+id/user_actions_dialog_block_item" android:text="@string/block" app:drawableStartCompat="?attr/ic_user_actions_block" style="@style/UserActions.Item.Danger"/>
+    </LinearLayout>
+</LinearLayout>

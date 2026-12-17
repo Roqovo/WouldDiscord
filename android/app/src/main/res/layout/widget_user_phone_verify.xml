@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/UiKit.ViewGroup.Page">
+    <ScrollView android:layout_height="match_parent" android:fillViewport="true" style="@style/UiKit.ViewGroup.ScrollView.Page">
+        <LinearLayout android:gravity="center" android:layout_gravity="center" android:layout_height="match_parent" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="16dp" style="@style/UiKit.ViewGroup.LinearLayout">
+            <com.airbnb.lottie.LottieAnimationView style="@style/UiKit.Anim.Verify.By.Phone"/>
+            <LinearLayout style="@style/UiKit.Copy">
+                <TextView android:text="@string/verification_phone_title" style="@style/UiKit.TextView.H1"/>
+                <TextView android:gravity="center" android:layout_marginTop="4dp" android:text="@string/verification_phone_description" style="@style/UiKit.TextView"/>
+            </LinearLayout>
+            <com.discord.views.CodeVerificationView android:id="@+id/phone_digit_verification_view" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp"/>
+            <TextView android:id="@+id/phone_verify_resend" android:padding="4dp" android:layout_marginTop="16dp" android:text="@string/resend_code" style="@style/UiKit.TextView.Link"/>
+        </LinearLayout>
+    </ScrollView>
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat.Transparent">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar.Transparent"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <ImageView android:id="@+id/close_button" android:padding="16dp" android:foreground="?attr/selectableItemBackgroundBorderless" android:src="?attr/ic_close_24dp" android:layout_alignParentTop="true" android:layout_alignParentRight="true" android:contentDescription="@string/close" style="@style/UiKit.ImageView"/>
+    <com.discord.utilities.dimmer.DimmerView android:id="@+id/dimmer_view" style="@style/UiKit.DimmerView"/>
+</RelativeLayout>

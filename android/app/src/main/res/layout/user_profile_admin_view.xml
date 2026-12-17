@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.LinearLayout">
+    <TextView android:id="@+id/user_profile_admin_edit_member" android:tag="profile_tint_icon" android:visibility="gone" android:text="@string/manage" app:drawableStartCompat="?attr/ic_settings" style="@style/UiKit.ListItem.Icon"/>
+    <TextView android:id="@+id/user_profile_admin_verify_member" android:tag="profile_tint_icon" android:visibility="gone" android:text="@string/manually_verify_member" app:drawableStartCompat="@drawable/ic_person_shield_menu_24dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/UiKit.ListItem.Icon"/>
+    <TextView android:id="@+id/user_profile_admin_disable_communication" android:visibility="gone" android:text="@string/time_out" app:drawableStartCompat="@drawable/ic_disable_guild_communication_red_24dp" style="@style/UiKit.ListItem.Icon"/>
+    <TextView android:id="@+id/user_profile_admin_server_mute" android:tag="profile_tint_icon" android:visibility="gone" android:text="@string/server_voice_mute" app:drawableStartCompat="?attr/ic_mic_grey" style="@style/UiKit.ListItem.Icon"/>
+    <TextView android:id="@+id/user_profile_admin_server_deafen" android:tag="profile_tint_icon" android:visibility="gone" android:text="@string/server_deafen" app:drawableStartCompat="?attr/ic_headset_grey" style="@style/UiKit.ListItem.Icon"/>
+    <TextView android:id="@+id/user_profile_admin_server_move" android:visibility="gone" android:text="@string/move_to" app:drawableStartCompat="@drawable/ic_transfer_red_24dp" style="@style/UiKit.ListItem.Icon"/>
+    <TextView android:id="@+id/user_profile_admin_server_disconnect" android:visibility="gone" android:text="@string/disconnect_other" app:drawableStartCompat="@drawable/ic_call_disconnect_24dp" app:drawableTint="@color/status_red" style="@style/UiKit.ListItem.Icon"/>
+    <TextView android:id="@+id/user_profile_admin_kick" android:visibility="gone" android:text="@string/kick" app:drawableStartCompat="@drawable/ic_remove_friend_red_24dp" style="@style/UiKit.ListItem.Icon"/>
+    <TextView android:id="@+id/user_profile_admin_ban" android:visibility="gone" android:text="@string/ban" app:drawableStartCompat="@drawable/ic_ban_red_24dp" style="@style/UiKit.ListItem.Icon"/>
+</LinearLayout>

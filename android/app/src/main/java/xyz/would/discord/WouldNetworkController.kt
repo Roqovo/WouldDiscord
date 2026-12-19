@@ -111,6 +111,8 @@ object WouldNetworkController {
 
     fun isVpnActive(): Boolean = WouldVpnService.isRunning
 
+    fun isVpnStarting(): Boolean = WouldVpnService.isStarting
+
     fun isSocksFallbackActive(): Boolean = localSocksProxy.isRunning()
 
     fun lastVpnError(): String? = WouldVpnService.lastError

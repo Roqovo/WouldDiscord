@@ -5,6 +5,7 @@
     </com.google.android.material.appbar.AppBarLayout>
     <androidx.core.widget.NestedScrollView style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
         <LinearLayout android:paddingBottom="@dimen/list_bottom_padding" style="@style/UiKit.ViewGroup.LinearLayout">
+            <androidx.compose.ui.platform.ComposeView android:id="@+id/settings_proxy_would_bypass" android:layout_width="match_parent" android:layout_height="wrap_content"/>
             <TextView android:text="@string/proxy_type" style="@style/UiKit.Settings.Item.Header"/>
             <com.discord.views.CheckedSetting android:id="@+id/settings_proxy_off" app:cs_text="@string/proxy_off" app:cs_view_type="radio" style="@style/UiKit.CheckedSetting.Themed"/>
             <com.discord.views.CheckedSetting android:id="@+id/settings_proxy_http" app:cs_text="@string/proxy_http" app:cs_view_type="radio" style="@style/UiKit.CheckedSetting.Themed"/>

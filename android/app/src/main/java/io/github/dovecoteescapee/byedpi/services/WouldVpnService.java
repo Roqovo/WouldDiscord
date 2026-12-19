@@ -15,6 +15,7 @@ import android.net.VpnService;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.system.Os;
+import android.util.Log;
 
 import java.io.File;
 import java.io.FileDescriptor;
@@ -26,12 +27,14 @@ import io.github.dovecoteescapee.byedpi.core.ByeDpiProxy;
 import io.github.dovecoteescapee.byedpi.core.TProxyService;
 
 public final class WouldVpnService extends VpnService {
+    private static final String TAG = "WouldVpn";
     public static final String ACTION_START = "xyz.would.discord.VPN_START";
     public static final String ACTION_STOP = "xyz.would.discord.VPN_STOP";
     private static final String CHANNEL_ID = "would_vpn";
     private static final int NOTIF_ID = 7711;
 
     public static volatile boolean isRunning = false;
+    public static volatile boolean isStarting = false;
     public static volatile String lastError = null;
 
     private final ByeDpiProxy proxy = new ByeDpiProxy();
@@ -39,8 +42,10 @@ public final class WouldVpnService extends VpnService {
     private LocalServerSocket protectServer;
     private LocalSocket protectBoundSocket;
     private Thread protectThread;
+    private Thread startThread;
     private File protectSocketFile;
     private volatile boolean started = false;
+    private volatile boolean stopRequested = false;
 
     public static void ensureStarted(Context ctx) {
         Intent i = new Intent(ctx, WouldVpnService.class);
@@ -87,7 +92,9 @@ public final class WouldVpnService extends VpnService {
     }
 
     private synchronized void startTunnel() {
-        if (started) return;
+        if (started || isStarting) return;
+        stopRequested = false;
+        isStarting = true;
         lastError = null;
         try {
             Notification.Builder nb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
@@ -117,13 +124,36 @@ public final class WouldVpnService extends VpnService {
             } else {
                 startForeground(NOTIF_ID, notif);
             }
+        } catch (Throwable t) {
+            isStarting = false;
+            lastError = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+            Log.e(TAG, "startForeground failed", t);
+            stopTunnel();
+            return;
+        }
 
+        startThread = new Thread(this::startTunnelWorker, "WouldVpnStart");
+        startThread.setDaemon(true);
+        startThread.start();
+    }
+
+    private void startTunnelWorker() {
+        try {
             String protectPath = startProtectServer();
+            Log.i(TAG, "protect socket ready: " + protectPath + " (len=" + protectPath.length() + ")");
+            if (stopRequested) return;
+
             proxy.start(protectPath);
+            Log.i(TAG, "ByeDPI proxy started");
             try {
-                Thread.sleep(150);
+                Thread.sleep(200);
             } catch (InterruptedException ignored) {
+                if (stopRequested) return;
             }
+            if (!proxy.isRunning()) {
+                throw new IllegalStateException("ByeDPI proxy exited immediately");
+            }
+            if (stopRequested) return;
 
             Builder builder = new Builder()
                 .setSession("Would Discord")
@@ -141,9 +171,19 @@ public final class WouldVpnService extends VpnService {
             } catch (PackageManager.NameNotFoundException ignored) {
             }
 
-            tunFd = builder.establish();
-            if (tunFd == null) {
-                throw new IllegalStateException("VPN establish() returned null");
+            ParcelFileDescriptor established = builder.establish();
+            if (established == null) {
+                throw new IllegalStateException("VPN establish() returned null (нет разрешения VPN)");
+            }
+            synchronized (this) {
+                if (stopRequested) {
+                    try {
+                        established.close();
+                    } catch (Throwable ignored) {
+                    }
+                    return;
+                }
+                tunFd = established;
             }
 
             File cfg = new File(getCacheDir(), "would-tun2socks.yml");
@@ -159,10 +199,18 @@ public final class WouldVpnService extends VpnService {
             }
 
             TProxyService.TProxyStartService(cfg.getAbsolutePath(), tunFd.getFd());
-            started = true;
-            isRunning = true;
+            synchronized (this) {
+                if (stopRequested) return;
+                started = true;
+                isRunning = true;
+                isStarting = false;
+            }
+            Log.i(TAG, "WouldVpnService tunnel started successfully");
         } catch (Throwable t) {
-            lastError = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+            String msg = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+            lastError = msg;
+            Log.e(TAG, "startTunnelWorker failed: " + msg, t);
+            isStarting = false;
             stopTunnel();
         }
     }
@@ -265,8 +313,14 @@ public final class WouldVpnService extends VpnService {
     }
 
     private synchronized void stopTunnel() {
+        stopRequested = true;
         started = false;
         isRunning = false;
+        isStarting = false;
+        if (startThread != null && startThread != Thread.currentThread()) {
+            startThread.interrupt();
+        }
+        startThread = null;
         try {
             TProxyService.TProxyStopService();
         } catch (Throwable ignored) {

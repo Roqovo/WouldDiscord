@@ -19,7 +19,7 @@
         <com.google.android.material.button.MaterialButton android:id="@+id/auth_landing_login" android:text="@string/login" android:backgroundTint="?attr/colorButtonSecondary" style="@style/UiKit.AuthButton.Material"/>
         <com.google.android.material.button.MaterialButton android:id="@+id/auth_landing_choose_account" android:visibility="gone" android:text="@string/switch_accounts_choose_account_button" android:backgroundTint="?attr/colorButtonSecondary" style="@style/UiKit.AuthButton.Material"/>
         <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content">
-            <com.google.android.material.button.MaterialButton android:id="@+id/auth_landing_proxy" android:text="@string/proxy_settings" app:icon="@drawable/ic_globe_24dp" style="@style/UiKit.Material.Button.Transparent.Fit"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/auth_landing_proxy" android:text="Обход РФ / Прокси" app:icon="@drawable/ic_globe_24dp" style="@style/UiKit.Material.Button.Transparent.Fit"/>
             <com.google.android.material.button.MaterialButton android:id="@+id/auth_landing_backend" android:layout_marginStart="8dp" android:text="@string/backend_settings" app:icon="@drawable/ic_diag_link_24dp" style="@style/UiKit.Material.Button.Transparent.Fit"/>
         </LinearLayout>
     </LinearLayout>

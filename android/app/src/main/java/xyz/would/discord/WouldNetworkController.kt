@@ -13,16 +13,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Manages built-in Russian DPI/DNS bypass for Would Discord:
+ * - [BypassMode.DOH_ONLY] (default): [WouldDohDns] only — direct connections, no local 127.0.0.1 server
  * - [BypassMode.VPN]: per-app [WouldVpnService] (ByeDPI + hev-socks5-tunnel) covering TCP + Voice UDP
- * - [BypassMode.SOCKS]: in-process [ByeDpiProxy] on 127.0.0.1:1080 via [ClientProxy] (TCP only, no VPN icon)
- * - [BypassMode.DOH_ONLY]: [WouldDohDns] only
+ * - [BypassMode.SOCKS]: opt-in in-process [ByeDpiProxy] on 127.0.0.1:1080 via [ClientProxy] (TCP only)
  * - [BypassMode.OFF]: direct system networking
  */
 object WouldNetworkController {
     enum class BypassMode(val id: String, val label: String) {
+        DOH_ONLY("doh_only", "Прямое соединение + DoH (1.1.1.1 / 8.8.8.8, без локалки)"),
         VPN("vpn", "Встроенный обход (VPN для чатов и звонков)"),
-        SOCKS("socks", "Локальный прокси ByeDPI (без VPN, только чат/медиа)"),
-        DOH_ONLY("doh_only", "Только DoH (1.1.1.1 / 8.8.8.8)"),
+        SOCKS("socks", "Локальный прокси ByeDPI (127.0.0.1:1080, только чат/медиа)"),
         OFF("off", "Отключён"),
     }
 
@@ -48,10 +48,8 @@ object WouldNetworkController {
             BypassMode.VPN -> {
                 if (VpnService.prepare(ctx) == null) {
                     runCatching { WouldVpnService.ensureStarted(ctx) }
-                } else {
-                    // Fallback until the user grants VPN consent on first Activity launch
-                    startSocksFallback()
                 }
+                // Do NOT auto-start local 127.0.0.1 SOCKS fallback: keep direct + DoH working.
             }
             BypassMode.SOCKS -> startSocksFallback()
             BypassMode.DOH_ONLY, BypassMode.OFF -> Unit
@@ -76,8 +74,8 @@ object WouldNetworkController {
     }
 
     fun getBypassMode(): BypassMode {
-        val raw = prefs?.getString(KEY_MODE, BypassMode.VPN.id)
-        return BypassMode.entries.firstOrNull { it.id == raw } ?: BypassMode.VPN
+        val raw = prefs?.getString(KEY_MODE, BypassMode.DOH_ONLY.id)
+        return BypassMode.entries.firstOrNull { it.id == raw } ?: BypassMode.DOH_ONLY
     }
 
     fun setBypassMode(context: Context, mode: BypassMode) {
@@ -119,10 +117,11 @@ object WouldNetworkController {
 
     /**
      * Used by [ClientProxy] when no manual proxy is configured:
-     * when VPN is running, connections go straight through the TUN interface (no SOCKS double-hop);
-     * when SOCKS mode or pre-consent fallback is active, Java/OkHttp traffic uses local ByeDPI SOCKS5.
+     * only routes through local ByeDPI SOCKS5 when the user explicitly selected [BypassMode.SOCKS]
+     * and the proxy socket is actually running. Otherwise always returns `null` (no 127.0.0.1 error).
      */
     fun fallbackProxyOrNull(): ClientProxy.Config? {
+        if (getBypassMode() != BypassMode.SOCKS) return null
         if (WouldVpnService.isRunning) return null
         if (!localSocksProxy.isRunning()) return null
         return ClientProxy.Config(ClientProxy.Type.SOCKS, "127.0.0.1", 1080)

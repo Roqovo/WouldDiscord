@@ -855,13 +855,14 @@ private fun NetworkSection() {
     ) {
         val statusText = when {
             vpnRunning -> "Активен WouldVpnService (чаты, медиа и голос UDP)"
-            socksRunning -> "Активен локальный SOCKS5 ByeDPI + DoH (чаты и медиа)"
-            lastErr != null -> "Ошибка VPN: $lastErr"
-            else -> "VPN-туннель не запущен"
+            socksRunning -> "Активен локальный SOCKS5 ByeDPI + DoH (127.0.0.1:1080)"
+            lastErr != null && mode == WouldNetworkController.BypassMode.VPN -> "Ошибка VPN: $lastErr"
+            doh -> "Активно прямое соединение + DoH (без локального сервера)"
+            else -> "Прямое соединение (обход выключен)"
         }
         Text(
             text = statusText,
-            color = if (vpnRunning || socksRunning) Color(0xFF8DD1B0) else WouldColors.RedPrimary,
+            color = if (vpnRunning || socksRunning || (doh && mode == WouldNetworkController.BypassMode.DOH_ONLY)) Color(0xFF8DD1B0) else WouldColors.RedPrimary,
             fontWeight = FontWeight.SemiBold,
             fontSize = 13.sp,
         )

@@ -73,7 +73,7 @@ android {
         minSdk = 23
         targetSdk = 36
         versionCode = updateVersionCode
-        versionName = "0.4.2"
+        versionName = "0.4.3"
         resValue("string", "manticord_build_label", "Would ${buildId.get()} ${commitHash.take(8)}")
         buildConfigField("String", "UPDATE_COMMIT_SHA", JsonOutput.toJson(commitHash))
         buildConfigField("long", "UPDATE_COMMIT_TIMESTAMP", "${commitTimestamp}L")

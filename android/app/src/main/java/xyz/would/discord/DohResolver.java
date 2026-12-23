@@ -32,10 +32,14 @@ import java.util.regex.Pattern;
 public final class DohResolver {
     private static final Pattern IPV4_RE = Pattern.compile("^\\d{1,3}(\\.\\d{1,3}){3}$");
     private static final String PREFS_NAME = "would_doh_cache";
+    private static final int MAX_DOH_RESPONSE_BYTES = 64 * 1024;
+    private static final long DOH_OVERALL_BUDGET_MS = 2200L;
     private static final String[] DOH_URLS = {
         "https://1.1.1.1/dns-query?name=%s&type=A",
         "https://1.0.0.1/dns-query?name=%s&type=A",
-        "https://8.8.8.8/resolve?name=%s&type=A"
+        "https://8.8.8.8/resolve?name=%s&type=A",
+        "https://94.140.14.14/resolve?name=%s&type=A",
+        "https://76.76.2.0/dns-query?name=%s&type=A"
     };
     private static final String[] CORE_WARMUP_HOSTS = {
         "discord.com",
@@ -190,9 +194,12 @@ public final class DohResolver {
             futures[i] = cs.submit(() -> querySingleDoh(clean, template, now));
         }
 
+        long deadline = System.currentTimeMillis() + DOH_OVERALL_BUDGET_MS;
         for (int i = 0; i < DOH_URLS.length; i++) {
+            long remaining = deadline - System.currentTimeMillis();
+            if (remaining <= 0) break;
             try {
-                Future<CacheEntry> f = cs.poll(1800, TimeUnit.MILLISECONDS);
+                Future<CacheEntry> f = cs.poll(remaining, TimeUnit.MILLISECONDS);
                 if (f == null) break;
                 CacheEntry ans = f.get();
                 if (ans != null) {
@@ -218,15 +225,21 @@ public final class DohResolver {
         try {
             String endpoint = String.format(Locale.ROOT, template, URLEncoder.encode(clean, "UTF-8"));
             conn = (HttpURLConnection) new URL(endpoint).openConnection();
+            conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(1500);
             conn.setReadTimeout(1500);
             conn.setRequestProperty("Accept", "application/dns-json");
             if (conn.getResponseCode() != 200) return null;
 
             StringBuilder sb = new StringBuilder();
+            int totalChars = 0;
             try (BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
-                while ((line = r.readLine()) != null) sb.append(line);
+                while ((line = r.readLine()) != null) {
+                    totalChars += line.length();
+                    if (totalChars > MAX_DOH_RESPONSE_BYTES) return null;
+                    sb.append(line);
+                }
             }
             JSONObject json = new JSONObject(sb.toString());
             JSONArray answers = json.optJSONArray("Answer");

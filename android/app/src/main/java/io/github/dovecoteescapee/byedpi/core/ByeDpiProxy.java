@@ -21,18 +21,29 @@ public final class ByeDpiProxy {
     }
 
     public synchronized void start(String protectSocketPath) {
+        start(protectSocketPath, null);
+    }
+
+    public synchronized void start(String protectSocketPath, String[] strategyArgs) {
         if (fd >= 0) return;
-        List<String> args = new ArrayList<>(Arrays.asList(
-            "byedpi",
-            "--ip", "127.0.0.1",
-            "--port", "1080",
-            "--split", "1",
-            "--disorder", "1",
-            "--tlsrec", "1+s",
-            "--udp-fake", "3",
-            "--drop-sack",
-            "--auto=torst"
-        ));
+        List<String> args = new ArrayList<>();
+        args.add("byedpi");
+        args.add("--ip");
+        args.add("127.0.0.1");
+        args.add("--port");
+        args.add("1080");
+        if (strategyArgs != null && strategyArgs.length > 0) {
+            args.addAll(Arrays.asList(strategyArgs));
+        } else {
+            args.addAll(Arrays.asList(
+                "--split", "1",
+                "--disorder", "3+s",
+                "--mod-http=h,d",
+                "--auto=torst",
+                "--tlsrec", "1+s",
+                "--udp-fake", "3"
+            ));
+        }
         if (protectSocketPath != null && !protectSocketPath.isEmpty()) {
             args.add("--protect-path");
             args.add(protectSocketPath);

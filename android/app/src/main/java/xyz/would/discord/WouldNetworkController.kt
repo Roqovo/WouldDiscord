@@ -29,6 +29,8 @@ object WouldNetworkController {
     private const val PREFS = "would_network"
     private const val KEY_MODE = "bypass_mode"
     private const val KEY_DOH = "doh_enabled"
+    private const val KEY_STRATEGY = "byedpi_strategy_id"
+    private const val KEY_CUSTOM_ARGS = "byedpi_custom_args"
 
     @Volatile
     private var appContext: Context? = null
@@ -109,6 +111,51 @@ object WouldNetworkController {
         prefs?.edit()?.putBoolean(KEY_DOH, enabled)?.apply()
     }
 
+    fun getStrategyId(): String =
+        prefs?.getString(KEY_STRATEGY, WouldBypassStrategies.DEFAULT_STRATEGY_ID)
+            ?: WouldBypassStrategies.DEFAULT_STRATEGY_ID
+
+    fun getCustomArgs(): String =
+        prefs?.getString(KEY_CUSTOM_ARGS, "").orEmpty()
+
+    fun activeStrategyArgs(): Array<String> =
+        WouldBypassStrategies.resolveArgs(getStrategyId(), getCustomArgs()).toTypedArray()
+
+    fun setStrategy(context: Context, strategyId: String) {
+        val cleanId = WouldBypassStrategies.byId(strategyId).id
+        prefs?.edit()?.putString(KEY_STRATEGY, cleanId)?.apply()
+        restartBypass(context)
+    }
+
+    fun setCustomArgs(context: Context, rawArgs: String) {
+        val sanitized = rawArgs.replace(Regex("[\\u0000-\\u001F\\u007F]"), " ").trim().take(512)
+        prefs?.edit()?.putString(KEY_CUSTOM_ARGS, sanitized)?.apply()
+        if (getStrategyId() == "custom") {
+            restartBypass(context)
+        }
+    }
+
+    fun restartBypass(context: Context) {
+        when (getBypassMode()) {
+            BypassMode.VPN -> {
+                stopSocksFallback()
+                if (VpnService.prepare(context) == null) {
+                    if (WouldVpnService.isRunning || WouldVpnService.isStarting) {
+                        runCatching { WouldVpnService.restartService(context) }
+                    } else {
+                        runCatching { WouldVpnService.ensureStarted(context) }
+                    }
+                }
+            }
+            BypassMode.SOCKS -> {
+                if (WouldVpnService.isRunning) WouldVpnService.stopService(context)
+                stopSocksFallback()
+                startSocksFallback()
+            }
+            BypassMode.DOH_ONLY, BypassMode.OFF -> Unit
+        }
+    }
+
     fun isVpnActive(): Boolean = WouldVpnService.isRunning
 
     fun isVpnStarting(): Boolean = WouldVpnService.isStarting
@@ -130,7 +177,7 @@ object WouldNetworkController {
     }
 
     private fun startSocksFallback() {
-        runCatching { localSocksProxy.start(null) }
+        runCatching { localSocksProxy.start(null, activeStrategyArgs()) }
     }
 
     private fun stopSocksFallback() {

@@ -25,11 +25,13 @@ import java.nio.charset.StandardCharsets;
 
 import io.github.dovecoteescapee.byedpi.core.ByeDpiProxy;
 import io.github.dovecoteescapee.byedpi.core.TProxyService;
+import xyz.would.discord.WouldNetworkController;
 
 public final class WouldVpnService extends VpnService {
     private static final String TAG = "WouldVpn";
     public static final String ACTION_START = "xyz.would.discord.VPN_START";
     public static final String ACTION_STOP = "xyz.would.discord.VPN_STOP";
+    public static final String ACTION_RESTART = "xyz.would.discord.VPN_RESTART";
     private static final String CHANNEL_ID = "would_vpn";
     private static final int NOTIF_ID = 7711;
 
@@ -63,6 +65,16 @@ public final class WouldVpnService extends VpnService {
         ctx.startService(i);
     }
 
+    public static void restartService(Context ctx) {
+        Intent i = new Intent(ctx, WouldVpnService.class);
+        i.setAction(ACTION_RESTART);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ctx.startForegroundService(i);
+        } else {
+            ctx.startService(i);
+        }
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -87,8 +99,37 @@ public final class WouldVpnService extends VpnService {
             stopTunnel();
             return START_NOT_STICKY;
         }
+        if (ACTION_RESTART.equals(action)) {
+            restartTunnel();
+            return START_STICKY;
+        }
         startTunnel();
         return START_STICKY;
+    }
+
+    private synchronized void restartTunnel() {
+        stopRequested = true;
+        started = false;
+        isRunning = false;
+        isStarting = false;
+        if (startThread != null && startThread != Thread.currentThread()) {
+            startThread.interrupt();
+        }
+        startThread = null;
+        try {
+            TProxyService.TProxyStopService();
+        } catch (Throwable ignored) {
+        }
+        if (tunFd != null) {
+            try {
+                tunFd.close();
+            } catch (Throwable ignored) {
+            }
+            tunFd = null;
+        }
+        proxy.stop();
+        stopProtectServer();
+        startTunnel();
     }
 
     private synchronized void startTunnel() {
@@ -143,7 +184,9 @@ public final class WouldVpnService extends VpnService {
             Log.i(TAG, "protect socket ready: " + protectPath + " (len=" + protectPath.length() + ")");
             if (stopRequested) return;
 
-            proxy.start(protectPath);
+            String[] strategyArgs = WouldNetworkController.INSTANCE.activeStrategyArgs();
+            Log.i(TAG, "Starting ByeDPI strategy (" + WouldNetworkController.INSTANCE.getStrategyId() + "): " + android.text.TextUtils.join(" ", strategyArgs));
+            proxy.start(protectPath, strategyArgs);
             Log.i(TAG, "ByeDPI proxy started");
             try {
                 Thread.sleep(200);

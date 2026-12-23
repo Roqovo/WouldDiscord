@@ -9,17 +9,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 object WouldColors {
-    val RedPrimary = Color(0xFFF23044)
-    val RedDeep = Color(0xFFB91326)
-    val DarkBackground = Color(0xFF141218)
-    val SurfaceContainerLow = Color(0xFF1B1820)
-    val SurfaceContainer = Color(0xFF211D26)
-    val SurfaceContainerHigh = Color(0xFF2B2531)
-    val TextPrimary = Color(0xFFF5EFF4)
-    val TextMuted = Color(0xFFCAC4D0)
-    val OutlineSubtle = Color(0x33FFFFFF)
-    val SupporterCyan = Color(0xFF38D9FF)
-    val SupporterPink = Color(0xFFFF4FB8)
+    val RedPrimary = Color(0xFFE62E42)
+    val RedDeep = Color(0xFF9E1424)
+    val DarkBackground = Color(0xFF100E14)
+    val SurfaceContainerLow = Color(0xFF15131A)
+    val SurfaceContainer = Color(0xFF1A1720)
+    val SurfaceContainerHigh = Color(0xFF231F2A)
+    val TextPrimary = Color(0xFFF2F0F5)
+    val TextMuted = Color(0xFF9E98AA)
+    val OutlineSubtle = Color(0x1CFFFFFF)
+    val SupporterCyan = Color(0xFF4CE0FF)
+    val SupporterPink = Color(0xFFF06AB8)
 }
 
 private val ExpressiveShapes = Shapes(

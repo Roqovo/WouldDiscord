@@ -54,8 +54,8 @@ object WouldAvatarRenderer {
 
     fun drawFrame(canvas: Canvas, shape: AvatarShape, frame: AvatarFrame, width: Float, height: Float, density: Float) {
         if (frame == AvatarFrame.NONE || width <= 0f || height <= 0f) return
-        val stroke = (if (min(width, height) < 48f * density) 2.2f else 3.2f) * density
-        val path = buildShapePath(shape, width, height, inset = stroke / 2f)
+        val stroke = (if (min(width, height) < 48f * density) 1.35f else 2.0f) * density
+        val path = buildShapePath(shape, width, height, inset = stroke * 0.55f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
@@ -63,32 +63,32 @@ object WouldAvatarRenderer {
         when (frame) {
             AvatarFrame.NONE -> return
             AvatarFrame.NEON -> {
-                paint.color = 0x5519E3FF
-                paint.strokeWidth = stroke * 2.1f
+                paint.color = 0x2E38D9FF
+                paint.strokeWidth = stroke * 2.2f
                 canvas.drawPath(path, paint)
-                paint.color = 0xFF19E3FF.toInt()
+                paint.color = 0xDD4CE0FF.toInt()
                 paint.strokeWidth = stroke
                 canvas.drawPath(path, paint)
             }
             AvatarFrame.GOLD -> {
-                paint.color = 0x888A6D1D.toInt()
-                paint.strokeWidth = stroke * 1.8f
+                paint.color = 0x33D4A024
+                paint.strokeWidth = stroke * 2.1f
                 canvas.drawPath(path, paint)
-                paint.color = 0xFFFFD54A.toInt()
+                paint.color = 0xE6F2C96B.toInt()
                 paint.strokeWidth = stroke
                 canvas.drawPath(path, paint)
             }
             AvatarFrame.EMBER -> {
-                paint.color = 0x66FF3D00
-                paint.strokeWidth = stroke * 2.0f
+                paint.color = 0x2EFF5722
+                paint.strokeWidth = stroke * 2.1f
                 canvas.drawPath(path, paint)
-                paint.color = 0xFFFF6A3D.toInt()
+                paint.color = 0xE6FF7852.toInt()
                 paint.strokeWidth = stroke
                 canvas.drawPath(path, paint)
             }
             AvatarFrame.GLASS -> {
-                paint.color = Color.argb(175, 255, 255, 255)
-                paint.strokeWidth = stroke * 0.9f
+                paint.color = Color.argb(120, 255, 255, 255)
+                paint.strokeWidth = stroke * 0.85f
                 canvas.drawPath(path, paint)
             }
             AvatarFrame.RAINBOW -> {
@@ -96,15 +96,16 @@ object WouldAvatarRenderer {
                     width / 2f,
                     height / 2f,
                     intArrayOf(
-                        0xFFF23044.toInt(),
-                        0xFFFFD23C.toInt(),
-                        0xFF3CFF7A.toInt(),
-                        0xFF19E3FF.toInt(),
-                        0xFF9E5CFF.toInt(),
-                        0xFFF23044.toInt(),
+                        0xFFE63950.toInt(),
+                        0xFFF2C96B.toInt(),
+                        0xFF5CE0A8.toInt(),
+                        0xFF4CE0FF.toInt(),
+                        0xFF9F7AEA.toInt(),
+                        0xFFE63950.toInt(),
                     ),
                     null,
                 )
+                paint.alpha = 215
                 canvas.drawPath(path, paint)
             }
         }

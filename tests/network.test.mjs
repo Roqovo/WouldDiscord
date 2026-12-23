@@ -168,6 +168,57 @@ async function runTests() {
         const rebindStatus = await sendHttpRequest(appPort, "/api/state", "GET", { Host: "evil.example:9999" });
         assert.equal(rebindStatus, 403);
 
+        const badRefererStatus = await sendHttpRequest(appPort, "/api/state", "GET", { Referer: "https://evil.example/page" });
+        assert.equal(badRefererStatus, 403);
+
+        const badUrlStatus = await sendHttpRequest(appPort, "http://[invalid", "GET");
+        assert.ok(badUrlStatus === 400 || badUrlStatus === 403, `Expected 400/403 on malformed URL, got ${badUrlStatus}`);
+
+        // Oversized JSON body must fail cleanly without crashing the server
+        let bigBodyRejected = false;
+        try {
+            const bigRes = await fetch(`${app.appUrl}/api/settings`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ pad: "x".repeat(70 * 1024) })
+            });
+            bigBodyRejected = bigRes.status >= 400;
+        } catch {
+            bigBodyRejected = true; // req.destroy() closes socket cleanly
+        }
+        assert.equal(bigBodyRejected, true);
+
+        // 5c. Settings round-trip preserves "mode" (and restores original mode)
+        const prevMode = stateJson.settings.mode || "auto";
+        const targetMode = prevMode === "builtin_tls" ? "auto" : "builtin_tls";
+        try {
+            const setRes = await fetch(`${app.appUrl}/api/settings`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ mode: targetMode })
+            });
+            assert.equal(setRes.status, 200);
+            const setJson = await setRes.json();
+            assert.equal(setJson.settings.mode, targetMode);
+
+            // Invalid enum values must be ignored
+            const badSetRes = await fetch(`${app.appUrl}/api/settings`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ mode: "invalid_mode", dohProvider: "evil_dns" })
+            });
+            assert.equal(badSetRes.status, 200);
+            const badSetJson = await badSetRes.json();
+            assert.equal(badSetJson.settings.mode, targetMode);
+            assert.notEqual(badSetJson.settings.dohProvider, "evil_dns");
+        } finally {
+            await fetch(`${app.appUrl}/api/settings`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ mode: prevMode })
+            });
+        }
+
         console.log("[PASS] Launcher UI server, API routes & CSRF/DNS-rebinding guards responded cleanly");
     } finally {
         await app.close();
@@ -198,6 +249,11 @@ async function runTests() {
         assert.match(s4, /^HTTP\/1\.1 403 Forbidden/);
         const s5 = await sendRawConnect(secProxy.port, "discord.com:99999");
         assert.match(s5, /^HTTP\/1\.1 400 Bad Request/);
+        const s6 = await sendRawConnect(secProxy.port, "0.0.0.0:443");
+        assert.match(s6, /^HTTP\/1\.1 403 Forbidden/);
+        const s7 = await sendRawConnect(secProxy.port, "[::ffff:127.0.0.1]:443");
+        assert.match(s7, /^HTTP\/1\.1 403 Forbidden/);
+        assert.equal(splitTlsClientHelloRecord(Buffer.from([0x16, 0x03, 0x01, 0x00, 0x02, 0x01])), null);
         console.log("[PASS] IP guard and CONNECT proxy SSRF/port validations blocked private targets");
     } finally {
         await secProxy.close();

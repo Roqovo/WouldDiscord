@@ -50,6 +50,21 @@ export function isDiscordHost(hostname) {
     return loadDiscordDomains().some((domain) => clean === domain || clean.endsWith(`.${domain}`));
 }
 
+const MAX_CACHE_ENTRIES = 512;
+function setCacheEntry(key, val) {
+    if (cache.size >= MAX_CACHE_ENTRIES && !cache.has(key)) {
+        const now = Date.now();
+        for (const [k, v] of cache) {
+            if (v.expiresAt <= now) cache.delete(k);
+        }
+        if (cache.size >= MAX_CACHE_ENTRIES) {
+            const oldestKey = cache.keys().next().value;
+            if (oldestKey !== undefined) cache.delete(oldestKey);
+        }
+    }
+    cache.set(key, val);
+}
+
 /**
  * Resolves an IPv4 address using IP-based DoH (immune to ISP DNS poisoning)
  * with automatic fallback to system DNS.
@@ -88,7 +103,7 @@ export async function resolveHost(hostname, timeoutMs = 3500) {
                 const record = answers.find((a) => a.type === 1 && net.isIPv4(a.data));
                 if (record) {
                     const ttlSec = Math.min(Math.max(Number(record.TTL) || 60, 30), 300);
-                    cache.set(clean, {
+                    setCacheEntry(clean, {
                         ip: record.data,
                         source: endpoint.name,
                         expiresAt: Date.now() + ttlSec * 1000
@@ -103,7 +118,7 @@ export async function resolveHost(hostname, timeoutMs = 3500) {
         }
 
         const sys = await dns.lookup(clean, { family: 4 });
-        cache.set(clean, { ip: sys.address, source: "system", expiresAt: Date.now() + 60_000 });
+        setCacheEntry(clean, { ip: sys.address, source: "system", expiresAt: Date.now() + 60_000 });
         return { ip: sys.address, source: "system" };
     })();
 

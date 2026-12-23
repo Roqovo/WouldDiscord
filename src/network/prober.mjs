@@ -61,7 +61,17 @@ async function probeTarget(target, proxyPort = null, timeoutMs = 4500) {
                 servername: target.host,
                 ALPNProtocols: ["http/1.1"]
             });
-            const timer = setTimeout(() => tlsSocket.destroy(new Error("TLS/HTTP timeout")), timeoutMs);
+            let settled = false;
+            let responseHead = "";
+            const finish = (err, code) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                tlsSocket.destroy();
+                if (err) reject(err);
+                else resolve(code);
+            };
+            const timer = setTimeout(() => finish(new Error("TLS/HTTP timeout")), timeoutMs);
             tlsSocket.once("secureConnect", () => {
                 const headers = target.ws
                     ? [
@@ -83,17 +93,21 @@ async function probeTarget(target, proxyPort = null, timeoutMs = 4500) {
                     ].join("\r\n");
                 tlsSocket.write(headers);
             });
-            tlsSocket.once("data", (chunk) => {
-                clearTimeout(timer);
-                const firstLine = chunk.toString("latin1").split("\r\n")[0] || "";
+            tlsSocket.on("data", (chunk) => {
+                responseHead += chunk.toString("latin1");
+                const lineEnd = responseHead.indexOf("\r\n");
+                if (lineEnd === -1 && responseHead.length < 256) return;
+                const firstLine = (lineEnd === -1 ? responseHead : responseHead.slice(0, lineEnd)).trim();
                 const match = firstLine.match(/^HTTP\/\d\.\d\s+(\d{3})/);
-                resolve(match ? Number(match[1]) : 200);
-                tlsSocket.destroy();
+                if (!match) {
+                    finish(new Error(`Invalid HTTP status line: ${firstLine.slice(0, 48)}`));
+                    return;
+                }
+                finish(null, Number(match[1]));
             });
-            tlsSocket.once("error", (err) => {
-                clearTimeout(timer);
-                reject(err);
-            });
+            tlsSocket.once("end", () => finish(new Error("TLS connection closed before HTTP response")));
+            tlsSocket.once("close", () => finish(new Error("TLS socket closed before HTTP response")));
+            tlsSocket.once("error", (err) => finish(err));
         });
 
         return {

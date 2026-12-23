@@ -1,5 +1,5 @@
 {
-  "remoteUrl": "",
+  "remoteUrl": "https://raw.githubusercontent.com/Roqovo/WouldDiscord/main/src/shared/badges.json",
   "supportUrl": "https://t.me/Would_support",
   "badges": [
     {
@@ -7,28 +7,21 @@
       "icon": "💎",
       "title": "Поддержавший",
       "description": "Поддержал проект (от 200 ₽ или 250 ⭐ Telegram Stars). Эксклюзивный значок профиля и градиент на ник.",
-      "users": [
-        "1582040731844091924"
-      ]
+      "users": []
     },
     {
       "id": "dev",
       "icon": "🛠️",
       "title": "Разработчик",
       "description": "Создатель Would Discord.",
-      "users": [
-        "1476164097480327178",
-        "1582040731844091924"
-      ]
+      "users": []
     },
     {
       "id": "founder",
       "icon": "👑",
       "title": "Основатель",
       "description": "С самого начала.",
-      "users": [
-        "1582040731844091924"
-      ]
+      "users": []
     },
     {
       "id": "tester",
@@ -36,8 +29,7 @@
       "title": "Тестировщик",
       "description": "Нашёл баги до релиза.",
       "users": [
-        "1476164097480327178",
-        "1582040731844091924"
+        "1535456820896993281"
       ]
     },
     {
@@ -45,9 +37,7 @@
       "icon": "🌙",
       "title": "Ночная сова",
       "description": "Онлайн, когда все спят.",
-      "users": [
-        "1582040731844091924"
-      ]
+      "users": []
     },
     {
       "id": "veteran_2027",
@@ -55,17 +45,12 @@
       "title": "Старожил",
       "description": "Скачал Would Discord до конца января 2027 года.",
       "users": [
-        "1476164097480327178",
-        "1582040731844091924"
+        "1535456820896993281"
       ]
     }
   ],
   "userStyles": {
-    "1476164097480327178": {
-      "shape": "squircle",
-      "frame": "neon"
-    },
-    "1582040731844091924": {
+    "1535456820896993281": {
       "shape": "squircle",
       "frame": "neon"
     }

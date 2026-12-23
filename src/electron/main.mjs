@@ -44,6 +44,7 @@ let mainWindow = null;
 let proxyServer = null;
 let voiceEngine = null;
 let voiceStarting = false;
+let appClosing = false;
 let lastVoiceError = null;
 let ownerUnlockedSession = false;
 let failedPinAttempts = 0;
@@ -173,11 +174,11 @@ function sanitizeBadgeEntry(b) {
                 .filter((u) => u && !FORBIDDEN_KEYS.has(u))
         ))
         : [];
+    const rawTitle = typeof b.title === "string" ? b.title : (typeof b.label === "string" ? b.label : "");
     return {
         id,
-        label: typeof b.label === "string" ? b.label.slice(0, 64) : "",
-        icon: typeof b.icon === "string" ? b.icon.slice(0, 32) : "",
-        color: typeof b.color === "string" ? b.color.slice(0, 32) : "",
+        icon: typeof b.icon === "string" ? b.icon.slice(0, 512) : "",
+        title: rawTitle.slice(0, 64),
         description: typeof b.description === "string" ? b.description.slice(0, 160) : "",
         users
     };
@@ -306,18 +307,39 @@ function getOwnerState(currentDiscordId) {
     return {
         configured: true,
         unlocked: ownerUnlockedSession,
-        ownerId: data.ownerId || null,
+        ownerId: ownerUnlockedSession ? (data.ownerId || null) : null,
         idMatches
     };
 }
 
-// Enable DoH in Chromium network stack
-app.commandLine.appendSwitch("enable-features", "DnsOverHttps");
-app.commandLine.appendSwitch("dns-over-https-templates", "https://1.1.1.1/dns-query{?dns}");
+// Enable DoH in Chromium network stack according to user settings
+const DOH_TEMPLATES = {
+    cloudflare: "https://1.1.1.1/dns-query{?dns}",
+    google: "https://8.8.8.8/dns-query{?dns}",
+    quad9: "https://9.9.9.9/dns-query{?dns}"
+};
+const initialDohProvider = loadUserSettings().dohProvider || "cloudflare";
+if (initialDohProvider !== "off") {
+    const template = DOH_TEMPLATES[initialDohProvider] || DOH_TEMPLATES.cloudflare;
+    app.commandLine.appendSwitch("enable-features", "DnsOverHttps");
+    app.commandLine.appendSwitch("dns-over-https-templates", template);
+}
+
+const PLUGIN_LOAD_PRIORITY = ["profileStyle", "modSettings", "mobileLayout", "pluginManager"];
 
 function readEnabledPluginsJs() {
     if (!fs.existsSync(PLUGINS_DIR)) return "";
-    const dirs = fs.readdirSync(PLUGINS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory());
+    const dirs = fs
+        .readdirSync(PLUGINS_DIR, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .sort((a, b) => {
+            const ia = PLUGIN_LOAD_PRIORITY.indexOf(a.name);
+            const ib = PLUGIN_LOAD_PRIORITY.indexOf(b.name);
+            if (ia !== -1 || ib !== -1) {
+                return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+            }
+            return a.name.localeCompare(b.name);
+        });
     const chunks = [];
     for (const dir of dirs) {
         const entry = path.join(PLUGINS_DIR, dir.name, "index.js");
@@ -366,12 +388,17 @@ async function createMainWindow() {
     proxyServer = await startTlsSplitProxy({ splitAllHttps: false });
     await applySessionProxy(false);
 
-    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-        const allowed = ["media", "mediaKeySystem", "notifications", "clipboard-sanitized-write", "fullscreen"];
-        callback(allowed.includes(permission));
+    const allowedPermissions = new Set(["media", "mediaKeySystem", "notifications", "clipboard-sanitized-write", "fullscreen"]);
+    session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
+        const reqUrl = details?.requestingUrl || wc?.getURL?.() || "";
+        callback(allowedPermissions.has(permission) && isTrustedDiscordUrl(reqUrl));
+    });
+    session.defaultSession.setPermissionCheckHandler((wc, permission, requestingOrigin) => {
+        const checkUrl = requestingOrigin || wc?.getURL?.() || "";
+        return allowedPermissions.has(permission) && isTrustedDiscordUrl(checkUrl);
     });
 
-const smokeTest = process.argv.includes("--smoke-test");
+    const smokeTest = process.argv.includes("--smoke-test");
 
     const userSettings = loadUserSettings();
     const iconPath = resolveAppIconPath(userSettings.appIcon);
@@ -389,8 +416,12 @@ const smokeTest = process.argv.includes("--smoke-test");
             preload: PRELOAD_PATH,
             contextIsolation: true,
             nodeIntegration: false,
-            sandbox: false
+            sandbox: true
         }
+    });
+
+    mainWindow.webContents.on("will-attach-webview", (ev) => {
+        ev.preventDefault();
     });
 
     // Ensure Chromium WebRTC sends UDP directly instead of restricting to HTTP proxy
@@ -457,6 +488,9 @@ const smokeTest = process.argv.includes("--smoke-test");
 }
 
 async function enableVoiceBypass(strategyId) {
+    if (voiceStarting) {
+        throw new Error("Обход голоса уже запускается, подождите...");
+    }
     const settings = loadUserSettings();
     const chosenStrategy = getZapretStrategy(strategyId || settings.zapretStrategy).id;
     voiceStarting = true;
@@ -468,7 +502,12 @@ async function enableVoiceBypass(strategyId) {
             await new Promise((r) => setTimeout(r, 600));
         }
         const binDir = await ensureZapretInstalled();
-        voiceEngine = await startZapretWatcher(binDir, chosenStrategy);
+        const started = await startZapretWatcher(binDir, chosenStrategy);
+        if (appClosing) {
+            await started.stop().catch(() => {});
+            return getVoiceStatus();
+        }
+        voiceEngine = started;
         proxyServer?.setTlsSplitEnabled(!voiceEngine.managesTcp);
         // When winws2 handles TCP+UDP at kernel driver level, switch Electron to direct mode
         // so WebRTC ICE/UDP/TURN does not route through the local HTTP proxy.
@@ -587,14 +626,6 @@ handleTrusted("would:save-badge-registry", (_ev, nextRegistry) => {
     const clean = sanitizeBadgeRegistry(nextRegistry);
     fs.mkdirSync(APP_DATA_DIR, { recursive: true });
     fs.writeFileSync(LOCAL_BADGES_OVERRIDE_FILE, JSON.stringify(clean, null, 2), "utf8");
-    // When running outside app.asar (dev workspace), persist directly into src/shared/badges.json for builds
-    if (!ROOT.toLowerCase().endsWith(".asar") && fs.existsSync(path.dirname(BUNDLED_BADGES_FILE))) {
-        try {
-            fs.writeFileSync(BUNDLED_BADGES_FILE, JSON.stringify(clean, null, 2), "utf8");
-        } catch {
-            // ignore if read-only
-        }
-    }
     return getLocalBadgeRegistry();
 });
 
@@ -641,7 +672,7 @@ handleTrusted("would:save-user-plugins", (_ev, list) => {
             .slice(0, MAX_USER_PLUGINS)
             .filter((p) => (
                 p && typeof p === "object" && !Array.isArray(p) &&
-                typeof p.id === "string" && p.id.trim() && !FORBIDDEN_KEYS.has(p.id) &&
+                typeof p.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(p.id.trim()) && !FORBIDDEN_KEYS.has(p.id) &&
                 typeof p.name === "string" &&
                 typeof p.code === "string" &&
                 Buffer.byteLength(p.code, "utf8") <= MAX_USER_PLUGIN_BYTES
@@ -668,35 +699,53 @@ handleTrusted("would:open-external", (_ev, rawUrl) => {
     return false;
 });
 
-app.whenReady().then(async () => {
-    ensureInstallMeta();
-    const settings = loadUserSettings();
-    await createMainWindow();
-    refreshRemoteBadgeRegistry().catch(() => {});
-    if (settings.voiceBypassEnabled && !process.argv.includes("--smoke-test")) {
-        enableVoiceBypass(settings.zapretStrategy).catch(() => {
-            proxyServer?.setTlsSplitEnabled(true);
-        });
-    }
+const isSmokeTestMode = process.argv.includes("--smoke-test");
+const hasSingleInstanceLock = isSmokeTestMode ? true : app.requestSingleInstanceLock();
 
-    app.on("activate", () => {
-        if (BrowserWindow.getAllWindows().length === 0) {
-            createMainWindow().catch(console.error);
+if (!hasSingleInstanceLock) {
+    app.quit();
+} else {
+    app.on("second-instance", () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.focus();
         }
     });
-});
 
-app.on("window-all-closed", async () => {
-    if (voiceEngine) {
-        await voiceEngine.stop().catch(() => {});
-        voiceEngine = null;
-        await new Promise((r) => setTimeout(r, 600));
-    }
-    if (proxyServer) {
-        await proxyServer.close().catch(() => {});
-        proxyServer = null;
-    }
-    if (process.platform !== "darwin") {
-        app.quit();
-    }
-});
+    app.on("web-contents-created", (_ev, wc) => {
+        wc.on("will-attach-webview", (e) => e.preventDefault());
+    });
+
+    app.whenReady().then(async () => {
+        ensureInstallMeta();
+        const settings = loadUserSettings();
+        await createMainWindow();
+        refreshRemoteBadgeRegistry().catch(() => {});
+        if (settings.voiceBypassEnabled && !isSmokeTestMode) {
+            enableVoiceBypass(settings.zapretStrategy).catch(() => {
+                proxyServer?.setTlsSplitEnabled(true);
+            });
+        }
+
+        app.on("activate", () => {
+            if (BrowserWindow.getAllWindows().length === 0) {
+                createMainWindow().catch(console.error);
+            }
+        });
+    });
+
+    app.on("window-all-closed", async () => {
+        appClosing = true;
+        if (voiceEngine) {
+            await voiceEngine.stop().catch(() => {});
+            voiceEngine = null;
+        }
+        if (proxyServer) {
+            await proxyServer.close().catch(() => {});
+            proxyServer = null;
+        }
+        if (process.platform !== "darwin") {
+            app.quit();
+        }
+    });
+}

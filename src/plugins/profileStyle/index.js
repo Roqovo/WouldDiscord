@@ -69,7 +69,17 @@
     if (!saved) {
       try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) {}
     }
-    return Object.assign({}, DEFAULT_CONFIG, saved || {});
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+      saved = null;
+    }
+    var clean = Object.assign({}, DEFAULT_CONFIG);
+    if (saved) {
+      Object.keys(saved).forEach(function (k) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+        clean[k] = saved[k];
+      });
+    }
+    return clean;
   }
 
   function persist(cfg) {
@@ -84,6 +94,7 @@
   var running = false;
   var observer = null;
   var styleEl = null;
+  var syncTimer = null;
   var scheduled = false;
   var touched = new Set();
   var extras = new Set();
@@ -117,7 +128,11 @@
 
   /* ---------- Snowflake ---------- */
   function snowflakeDate(id) {
-    try { return new Date(Number(BigInt(id) >> 22n) + DISCORD_EPOCH); } catch (e) { return null; }
+    if (!/^\d{15,22}$/.test(String(id || ''))) return null;
+    try {
+      var d = new Date(Number(BigInt(id) >> 22n) + DISCORD_EPOCH);
+      return Number.isNaN(d.getTime()) ? null : d;
+    } catch (e) { return null; }
   }
   function fmtDate(d) {
     return d ? d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -324,11 +339,11 @@
   }
 
   function allBadgeDefs() {
-    var map = {};
+    var map = Object.create(null);
     var order = [];
     var addList = function (list) {
       (list || []).forEach(function (b) {
-        if (!b || !b.id) return;
+        if (!b || !b.id || FORBIDDEN_OBJ_KEYS[b.id]) return;
         if (!map[b.id]) order.push(b.id);
         map[b.id] = b;
       });
@@ -705,6 +720,9 @@
     initTheme();
     observer = new MutationObserver(schedule);
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+    if (!syncTimer) {
+      syncTimer = setInterval(syncRemoteState, 5 * 60 * 1000);
+    }
     run();
   }
 
@@ -712,6 +730,7 @@
     running = false;
     api.running = false;
     scheduled = false;
+    if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
     if (scheduleTimer) { clearTimeout(scheduleTimer); scheduleTimer = null; }
     if (observer) { observer.disconnect(); observer = null; }
     closePopup();
@@ -775,7 +794,6 @@
   window.__wdProfileStyle = api;
   window.WouldDiscordSetTheme = setTheme;
   syncRemoteState();
-  setInterval(syncRemoteState, 5 * 60 * 1000);
 
   try {
     var b = bridge();

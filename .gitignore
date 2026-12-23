@@ -5,7 +5,20 @@ dist/
 .DS_Store
 Thumbs.db
 files.zip
+/рекл.zip
+/*.mp4
+/Would Discord — *.html
+promo-screenshots/
 Would Discord.lnk
+*.pem
+*.key
+*.jks
+*.keystore
+*.p12
+.env
+.env.*
+owner.json
+badges-override.json
 android/.gradle/
 android/.kotlin/
 android/.buildlock/

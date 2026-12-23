@@ -99,9 +99,13 @@
       });
     },
     add: function (item) {
-      var name = String(item && item.name || '').trim() || ('Плагин ' + (plugins.length + 1));
+      var MAX_PLUGINS = 64;
+      var MAX_CODE_BYTES = 256 * 1024;
+      if (plugins.length >= MAX_PLUGINS) throw new Error('Достигнут лимит плагинов (' + MAX_PLUGINS + ')');
+      var name = (String(item && item.name || '').trim() || ('Плагин ' + (plugins.length + 1))).slice(0, 64);
       var code = String(item && item.code || '').trim();
       if (!code) throw new Error('Код плагина пуст');
+      if (new TextEncoder().encode(code).length > MAX_CODE_BYTES) throw new Error('Код плагина превышает 256 КБ');
       var entry = {
         id: 'usr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
         name: name,

@@ -355,6 +355,15 @@
     return bar;
   }
 
+  var focusOutTimer = null;
+  function onFocusOut() {
+    if (focusOutTimer) clearTimeout(focusOutTimer);
+    focusOutTimer = setTimeout(function () {
+      focusOutTimer = null;
+      updateBottomBarVisibility();
+    }, 120);
+  }
+
   function start() {
     if (!styleEl) {
       styleEl = document.createElement('style');
@@ -389,13 +398,14 @@
     document.addEventListener('touchstart', onTouchStart, { passive: true });
     document.addEventListener('touchend', onTouchEnd, { passive: true });
     document.addEventListener('focusin', updateBottomBarVisibility, true);
-    document.addEventListener('focusout', function () { setTimeout(updateBottomBarVisibility, 120); }, true);
+    document.addEventListener('focusout', onFocusOut, true);
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', updateBottomBarVisibility);
     }
   }
 
   function stop() {
+    if (focusOutTimer) { clearTimeout(focusOutTimer); focusOutTimer = null; }
     delete document.documentElement.dataset.wdDrawer;
     delete document.documentElement.dataset.wdDrawerClosed;
     delete document.documentElement.dataset.wdSidebarVisible;
@@ -411,6 +421,7 @@
     document.removeEventListener('touchstart', onTouchStart);
     document.removeEventListener('touchend', onTouchEnd);
     document.removeEventListener('focusin', updateBottomBarVisibility, true);
+    document.removeEventListener('focusout', onFocusOut, true);
     if (window.visualViewport) {
       window.visualViewport.removeEventListener('resize', updateBottomBarVisibility);
     }

@@ -34,10 +34,12 @@ function broadcastLog(msg) {
 
 const MAX_JSON_BODY_BYTES = 64 * 1024;
 const ALLOWED_SETTINGS_KEYS = new Set([
+    "mode",
     "proxyMode",
     "dohProvider",
     "zapretStrategy",
     "discordChannel",
+    "autoLaunch",
     "voiceBypassEnabled",
     "appIcon",
     "enabledThemes",
@@ -77,11 +79,40 @@ function readJsonBody(req) {
                     reject(new Error("Invalid JSON object"));
                     return;
                 }
+                const validStrategies = new Set(ZAPRET_STRATEGIES.map((s) => s.id));
+                const validModes = new Set(["auto", "builtin_tls", "zapret"]);
+                const validDoh = new Set(["cloudflare", "google", "quad9", "off"]);
+                const validChannels = new Set(["auto", "Discord", "DiscordPTB", "DiscordCanary"]);
                 const sanitized = {};
-                for (const key of ALLOWED_SETTINGS_KEYS) {
-                    if (Object.prototype.hasOwnProperty.call(parsed, key)) {
-                        sanitized[key] = parsed[key];
-                    }
+                if (Object.prototype.hasOwnProperty.call(parsed, "mode") && validModes.has(parsed.mode)) {
+                    sanitized.mode = parsed.mode;
+                }
+                if (Object.prototype.hasOwnProperty.call(parsed, "proxyMode") && validModes.has(parsed.proxyMode)) {
+                    sanitized.proxyMode = parsed.proxyMode;
+                }
+                if (Object.prototype.hasOwnProperty.call(parsed, "dohProvider") && validDoh.has(parsed.dohProvider)) {
+                    sanitized.dohProvider = parsed.dohProvider;
+                }
+                if (Object.prototype.hasOwnProperty.call(parsed, "zapretStrategy") && validStrategies.has(parsed.zapretStrategy)) {
+                    sanitized.zapretStrategy = parsed.zapretStrategy;
+                }
+                if (Object.prototype.hasOwnProperty.call(parsed, "discordChannel") && validChannels.has(parsed.discordChannel)) {
+                    sanitized.discordChannel = parsed.discordChannel;
+                }
+                if (Object.prototype.hasOwnProperty.call(parsed, "autoLaunch") && typeof parsed.autoLaunch === "boolean") {
+                    sanitized.autoLaunch = parsed.autoLaunch;
+                }
+                if (Object.prototype.hasOwnProperty.call(parsed, "voiceBypassEnabled") && typeof parsed.voiceBypassEnabled === "boolean") {
+                    sanitized.voiceBypassEnabled = parsed.voiceBypassEnabled;
+                }
+                if (Object.prototype.hasOwnProperty.call(parsed, "appIcon") && typeof parsed.appIcon === "string" && /^[a-z0-9-]{1,32}$/.test(parsed.appIcon)) {
+                    sanitized.appIcon = parsed.appIcon;
+                }
+                if (Object.prototype.hasOwnProperty.call(parsed, "enabledThemes") && Array.isArray(parsed.enabledThemes)) {
+                    sanitized.enabledThemes = parsed.enabledThemes.filter((x) => typeof x === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(x)).slice(0, 32);
+                }
+                if (Object.prototype.hasOwnProperty.call(parsed, "enabledPlugins") && Array.isArray(parsed.enabledPlugins)) {
+                    sanitized.enabledPlugins = parsed.enabledPlugins.filter((x) => typeof x === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(x)).slice(0, 64);
                 }
                 resolve(sanitized);
             } catch {
@@ -157,7 +188,13 @@ export async function startAppServer(options = {}) {
             return;
         }
 
-        const url = new URL(req.url || "/", `http://127.0.0.1:${boundPort}`);
+        let url;
+        try {
+            url = new URL(req.url || "/", `http://127.0.0.1:${boundPort}`);
+        } catch {
+            sendJson(res, 400, { ok: false, error: "Invalid URL" });
+            return;
+        }
 
         if (req.method === "GET" && url.pathname === "/") {
             res.writeHead(200, {
@@ -171,9 +208,14 @@ export async function startAppServer(options = {}) {
         }
 
         if (req.method === "GET" && url.pathname === "/api/logs") {
+            if (logClients.size >= 20) {
+                sendJson(res, 429, { ok: false, error: "Too many log subscribers" });
+                return;
+            }
             res.writeHead(200, {
                 "content-type": "text/event-stream",
                 "cache-control": "no-cache",
+                "x-content-type-options": "nosniff",
                 connection: "keep-alive"
             });
             logClients.add(res);
@@ -211,30 +253,43 @@ export async function startAppServer(options = {}) {
             }
 
             if (req.method === "POST" && url.pathname === "/api/launch") {
-                if (activeSession) {
-                    await activeSession.stop();
-                    activeSession = null;
+                if (server._wdLaunchBusy) {
+                    sendJson(res, 409, { ok: false, error: "Запуск уже выполняется" });
+                    return;
                 }
-                activeSession = await startDiscordSession({ onLog: broadcastLog });
-                activeSession.process?.once("exit", async () => {
-                    activeSession = null;
-                    if (!uiOpen) {
-                        for (const client of logClients) client.end();
-                        logClients.clear();
-                        server.close(() => process.exit(0));
+                server._wdLaunchBusy = true;
+                try {
+                    if (activeSession) {
+                        const prev = activeSession;
+                        activeSession = null;
+                        await prev.stop();
                     }
-                });
-                sendJson(res, 200, { ok: true, mode: activeSession.mode });
+                    const nextSession = await startDiscordSession({ onLog: broadcastLog });
+                    activeSession = nextSession;
+                    nextSession.process?.once("exit", async () => {
+                        if (activeSession !== nextSession) return;
+                        activeSession = null;
+                        if (!uiOpen) {
+                            for (const client of logClients) client.end();
+                            logClients.clear();
+                            server.close(() => process.exit(0));
+                        }
+                    });
+                    sendJson(res, 200, { ok: true, mode: nextSession.mode });
+                } finally {
+                    server._wdLaunchBusy = false;
+                }
                 return;
             }
 
             if (req.method === "POST" && url.pathname === "/api/stop") {
                 if (activeSession) {
-                    await activeSession.stop();
-                    if (activeSession.process && !activeSession.process.killed) {
-                        activeSession.process.kill();
-                    }
+                    const prev = activeSession;
                     activeSession = null;
+                    await prev.stop();
+                    if (prev.process && !prev.process.killed) {
+                        prev.process.kill();
+                    }
                     broadcastLog("Сессия остановлена.");
                 }
                 sendJson(res, 200, { ok: true });
@@ -242,14 +297,32 @@ export async function startAppServer(options = {}) {
             }
 
             if (req.method === "POST" && url.pathname === "/api/install-zapret") {
-                const dir = await ensureZapretInstalled(broadcastLog);
-                sendJson(res, 200, { ok: true, dir });
+                if (server._wdZapretBusy) {
+                    sendJson(res, 409, { ok: false, error: "Установка движка голоса уже идёт" });
+                    return;
+                }
+                server._wdZapretBusy = true;
+                try {
+                    const dir = await ensureZapretInstalled(broadcastLog);
+                    sendJson(res, 200, { ok: true, dir });
+                } finally {
+                    server._wdZapretBusy = false;
+                }
                 return;
             }
 
             if (req.method === "POST" && url.pathname === "/api/install-discord") {
-                const info = await downloadAndInstallDiscord(broadcastLog);
-                sendJson(res, 200, { ok: true, discord: info });
+                if (server._wdDiscordBusy) {
+                    sendJson(res, 409, { ok: false, error: "Установка Discord уже идёт" });
+                    return;
+                }
+                server._wdDiscordBusy = true;
+                try {
+                    const info = await downloadAndInstallDiscord(broadcastLog);
+                    sendJson(res, 200, { ok: true, discord: info });
+                } finally {
+                    server._wdDiscordBusy = false;
+                }
                 return;
             }
 

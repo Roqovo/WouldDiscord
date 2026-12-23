@@ -93,8 +93,7 @@ export function findDiscordInstall(preferredChannel = "auto") {
             .readdirSync(baseDir, { withFileTypes: true })
             .filter((d) => d.isDirectory() && d.name.startsWith("app-"))
             .map((d) => d.name)
-            .sort()
-            .reverse();
+            .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
 
         for (const appDir of appDirs) {
             const exePath = path.join(baseDir, appDir, `${channel}.exe`);
@@ -148,18 +147,54 @@ function runPowerShell(script) {
     });
 }
 
-async function downloadFile(url, destPath, onLog) {
-    onLog?.(`Скачивание: ${url}`);
-    const res = await fetch(url, {
-        headers: { "user-agent": "WouldDiscord/1.0" },
-        redirect: "follow"
-    });
-    if (!res.ok) {
-        throw new Error(`HTTP ${res.status} при скачивании ${url}`);
+async function downloadFile(url, destPath, onLog, timeoutMs = 15_000, maxBytes = 25 * 1024 * 1024) {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") {
+        throw new Error(`Загрузка разрешена только по HTTPS: ${url}`);
     }
-    const buf = Buffer.from(await res.arrayBuffer());
-    fs.mkdirSync(path.dirname(destPath), { recursive: true });
-    fs.writeFileSync(destPath, buf);
+    onLog?.(`Скачивание: ${url}`);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const tmpPath = `${destPath}.part`;
+    try {
+        const res = await fetch(url, {
+            headers: { "user-agent": "WouldDiscord/1.0" },
+            redirect: "follow",
+            signal: controller.signal
+        });
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status} при скачивании ${url}`);
+        }
+        const finalUrl = res.url ? new URL(res.url) : parsed;
+        if (finalUrl.protocol !== "https:") {
+            throw new Error(`Небезопасный редирект при скачивании: ${res.url}`);
+        }
+        const contentLen = Number(res.headers.get("content-length") || 0);
+        if (contentLen > maxBytes) {
+            throw new Error(`Файл превышает допустимый размер (${maxBytes} Б)`);
+        }
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (buf.length > maxBytes) {
+            throw new Error(`Скачанный файл превышает допустимый размер (${maxBytes} Б)`);
+        }
+        fs.mkdirSync(path.dirname(destPath), { recursive: true });
+        fs.writeFileSync(tmpPath, buf);
+        fs.renameSync(tmpPath, destPath);
+    } finally {
+        clearTimeout(timer);
+        try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch {}
+    }
+}
+
+async function runWithConcurrency(items, limit, worker) {
+    let idx = 0;
+    const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+        while (idx < items.length) {
+            const current = items[idx++];
+            await worker(current);
+        }
+    });
+    await Promise.all(runners);
 }
 
 /**
@@ -175,17 +210,21 @@ export async function ensureZapretInstalled(onLog) {
 
     onLog?.("Скачивание движка голоса (winws2.exe + WinDivert + Lua-профили)...");
     fs.mkdirSync(path.join(MANAGED_BIN_DIR, "lua"), { recursive: true });
-    await Promise.all([
-        ...ZAPRET_CORE_FILES.map((name) =>
-            downloadFile(`${FLOWSEAL_RAW_BASE}/bin/${name}`, path.join(MANAGED_BIN_DIR, name), onLog)
-        ),
-        ...ZAPRET_FAKE_FILES.map((name) =>
-            downloadFile(`${FLOWSEAL_RAW_BASE}/bin/${name}`, path.join(MANAGED_BIN_DIR, name), onLog)
-        ),
-        ...ZAPRET_LUA_FILES.map((name) =>
-            downloadFile(`${FLOWSEAL_RAW_BASE}/lua/${name}`, path.join(MANAGED_BIN_DIR, "lua", name), onLog)
-        )
-    ]);
+    const downloads = [
+        ...ZAPRET_CORE_FILES.map((name) => ({
+            url: `${FLOWSEAL_RAW_BASE}/bin/${name}`,
+            dest: path.join(MANAGED_BIN_DIR, name)
+        })),
+        ...ZAPRET_FAKE_FILES.map((name) => ({
+            url: `${FLOWSEAL_RAW_BASE}/bin/${name}`,
+            dest: path.join(MANAGED_BIN_DIR, name)
+        })),
+        ...ZAPRET_LUA_FILES.map((name) => ({
+            url: `${FLOWSEAL_RAW_BASE}/lua/${name}`,
+            dest: path.join(MANAGED_BIN_DIR, "lua", name)
+        }))
+    ];
+    await runWithConcurrency(downloads, 6, (item) => downloadFile(item.url, item.dest, onLog, 15_000));
 
     const verified = findZapretBinDir();
     if (!verified) {
@@ -205,7 +244,27 @@ export async function downloadAndInstallDiscord(onLog) {
         return existing;
     }
     const installerPath = path.join(APP_DATA_DIR, "tmp", "DiscordSetup.exe");
-    await downloadFile(DISCORD_INSTALLER_URL, installerPath, onLog);
+    await downloadFile(DISCORD_INSTALLER_URL, installerPath, onLog, 120_000, 250 * 1024 * 1024);
+    const fd = fs.openSync(installerPath, "r");
+    const magic = Buffer.alloc(2);
+    try {
+        fs.readSync(fd, magic, 0, 2, 0);
+    } finally {
+        fs.closeSync(fd);
+    }
+    if (magic[0] !== 0x4d || magic[1] !== 0x5a) {
+        try { fs.unlinkSync(installerPath); } catch {}
+        throw new Error("Загруженный установщик Discord не является корректным PE-файлом");
+    }
+    if (process.platform === "win32") {
+        const sigOut = await runPowerShell(
+            `$s = Get-AuthenticodeSignature -LiteralPath '${installerPath.replace(/'/g, "''")}'; if ($s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -match 'Discord') { 'OK' } else { throw ('Bad signature: ' + $s.Status) }`
+        );
+        if (sigOut !== "OK") {
+            try { fs.unlinkSync(installerPath); } catch {}
+            throw new Error("Подпись установщика Discord не прошла проверку");
+        }
+    }
     onLog?.("Запуск установщика Discord...");
     await new Promise((resolve, reject) => {
         const proc = spawn(installerPath, [], { stdio: "ignore", detached: false });

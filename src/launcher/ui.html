@@ -196,7 +196,7 @@
       : "Подготовить голос (1 клик)";
 
     document.getElementById("modsInfo").textContent =
-      `Плагины (${state.mods.plugins.length}): ${state.mods.plugins.join(", ") || "ожидают Claude"} · Темы: ${state.mods.themes.length}`;
+      `Плагины (${state.mods.plugins.length}): ${state.mods.plugins.join(", ") || "не найдены"} · Темы: ${state.mods.themes.length}`;
 
     const pill = document.getElementById("sessionPill");
     const stopBtn = document.getElementById("stopBtn");
@@ -284,7 +284,9 @@
   });
 
   const es = new EventSource("/api/logs");
-  es.onmessage = (ev) => appendLog(JSON.parse(ev.data));
+  es.onmessage = (ev) => {
+    try { appendLog(JSON.parse(ev.data)); } catch {}
+  };
 
   refreshState().then(() => document.getElementById("probeBtn").click());
 </script>

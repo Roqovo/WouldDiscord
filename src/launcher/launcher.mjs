@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -111,6 +112,10 @@ function isRunningElevated() {
     }
 }
 
+function fileSha256(filePath) {
+    return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+}
+
 function copyDirSync(srcDir, dstDir) {
     fs.mkdirSync(dstDir, { recursive: true });
     for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
@@ -122,7 +127,10 @@ function copyDirSync(srcDir, dstDir) {
         }
         if (entry.isFile()) {
             if (fs.existsSync(dst) && fs.statSync(dst).size === fs.statSync(src).size) {
-                continue;
+                const isBinary = /\.(exe|dll|sys)$/i.test(entry.name);
+                if (!isBinary || fileSha256(dst) === fileSha256(src)) {
+                    continue;
+                }
             }
             fs.writeFileSync(dst, fs.readFileSync(src));
         }
@@ -208,6 +216,7 @@ if (Test-Path $taskFile) {
     & icacls.exe $taskFile /grant "$($taskUser):(RX)" | Out-Null
 }
 Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoProfile","-ExecutionPolicy","Bypass","-WindowStyle","Hidden","-File",'${escapedGuard}') -WindowStyle Hidden
+Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
 `;
         fs.writeFileSync(setupTaskPath, "\uFEFF" + setupContent, "utf8");
 
@@ -244,6 +253,11 @@ Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoProfile","-Executio
             } catch {
                 // ignore
             }
+            const deadline = Date.now() + 3000;
+            while (Date.now() < deadline && (await isZapretAlive())) {
+                await new Promise((r) => setTimeout(r, 150));
+            }
+            await new Promise((r) => setTimeout(r, 200));
         }
     };
 }
@@ -327,6 +341,11 @@ export async function startDiscordSession(options = {}) {
             activeEngine = null;
         }
     };
+
+    discordProc.once("error", (err) => {
+        onLog(`Не удалось запустить Discord (${err.message}), выключаю сетевой движок...`);
+        cleanup().catch(() => {});
+    });
 
     discordProc.once("exit", () => {
         onLog("Discord закрыт, выключаю сетевой движок...");

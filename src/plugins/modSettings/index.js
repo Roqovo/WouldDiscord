@@ -113,7 +113,8 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function getPS() { return window.__wdProfileStyle || null; }
@@ -429,6 +430,7 @@
       if (myId && updated.users[myId]) {
         updated.users[myId] = Object.assign({}, updated.users[myId], {
           hideVeteran: hideVeteran,
+          supporterGradient: supporterGradient,
           shape: updated.users['@me'].shape,
           frame: updated.users['@me'].frame,
           banner: updated.users['@me'].banner,
@@ -520,11 +522,11 @@
     if (supBtn) {
       supBtn.addEventListener('click', function () {
         var msg = box.querySelector('#wdSupportMsg');
-        if (supportUrl && wd && typeof wd.openExternal === 'function') {
+        if (supportUrl && /^https:\/\//i.test(supportUrl) && wd && typeof wd.openExternal === 'function') {
           wd.openExternal(supportUrl);
           if (msg) msg.textContent = 'Открыта страница поддержки! После доната отправь свой Discord ID.';
-        } else if (supportUrl) {
-          window.open(supportUrl, '_blank', 'noopener');
+        } else if (supportUrl && /^https:\/\//i.test(supportUrl)) {
+          window.open(supportUrl, '_blank', 'noopener,noreferrer');
         } else {
           if (msg) msg.textContent = 'Переведи от 200 ₽ или 250 ⭐ и отправь свой Discord ID разработчику.';
         }
@@ -544,6 +546,12 @@
       plugFile.addEventListener('change', function () {
         var f = plugFile.files && plugFile.files[0];
         if (!f) return;
+        var errEl = box.querySelector('#wdPlugErr');
+        if (f.size > 256 * 1024) {
+          if (errEl) errEl.textContent = 'Файл плагина слишком большой (макс. 256 КБ).';
+          plugFile.value = '';
+          return;
+        }
         var reader = new FileReader();
         reader.onload = function () {
           var nameEl = box.querySelector('#wdPlugName');
@@ -903,7 +911,7 @@
     box.querySelector('#wdSaveUidBtn').addEventListener('click', async function () {
       if (!ps) return;
       var uid = (box.querySelector('#wdTargetUid').value || '').trim();
-      if (!uid) return;
+      if (!uid || /^(?:__proto__|constructor|prototype)$/.test(uid)) return;
       var badges = Array.from(box.querySelectorAll('[data-own-badge]:checked')).map(function (el) {
         return el.getAttribute('data-own-badge');
       });

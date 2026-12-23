@@ -125,9 +125,18 @@ function forwardWithTlsSplit(clientSocket, upstreamSocket, head) {
     clientSocket.setNoDelay(true);
     upstreamSocket.setNoDelay(true);
 
+    let clientHelloTimer = null;
+    const clearHelloTimer = () => {
+        if (clientHelloTimer) {
+            clearTimeout(clientHelloTimer);
+            clientHelloTimer = null;
+        }
+    };
+
     const pipeRest = (extra) => {
         if (settled) return;
         settled = true;
+        clearHelloTimer();
         buffer = null;
         clientSocket.removeListener("data", onFirstData);
         if (extra && extra.length > 0 && !upstreamSocket.destroyed) {
@@ -170,6 +179,7 @@ function forwardWithTlsSplit(clientSocket, upstreamSocket, head) {
         }
 
         settled = true;
+        clearHelloTimer();
         buffer = null;
         clientSocket.removeListener("data", onFirstData);
         clientSocket.pause();
@@ -195,9 +205,14 @@ function forwardWithTlsSplit(clientSocket, upstreamSocket, head) {
         onFirstData(Buffer.alloc(0));
     }
     if (!settled) {
+        clientHelloTimer = setTimeout(() => pipeRest(buffer), 10_000);
+        clientSocket.once("close", clearHelloTimer);
         clientSocket.on("data", onFirstData);
     }
 }
+
+const MAX_ACTIVE_SOCKETS = 512;
+const TUNNEL_IDLE_TIMEOUT_MS = 120_000;
 
 /**
  * Starts a local HTTP CONNECT proxy with IP-based DoH + TLS SNI fragmentation
@@ -217,7 +232,12 @@ export async function startTlsSplitProxy(options = {}) {
     });
 
     server.on("connect", async (req, clientSocket, head) => {
+        if (activeSockets.size >= MAX_ACTIVE_SOCKETS) {
+            clientSocket.end("HTTP/1.1 503 Service Unavailable\r\n\r\n");
+            return;
+        }
         activeSockets.add(clientSocket);
+        clientSocket.setTimeout(TUNNEL_IDLE_TIMEOUT_MS, () => clientSocket.destroy());
         clientSocket.on("close", () => activeSockets.delete(clientSocket));
 
         const parsedTarget = parseConnectTarget(req.url);

@@ -13,30 +13,43 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Manages built-in Russian DPI/DNS bypass for Would Discord:
- * - [BypassMode.DOH_ONLY] (default): [WouldDohDns] only — direct connections, no local 127.0.0.1 server
+ * - [BypassMode.TLS_SPLIT] (default): pure-userspace [WouldTlsSplitProxy] + [WouldDohDns] (exact PC bypass, zero VPN needed)
  * - [BypassMode.VPN]: per-app [WouldVpnService] (ByeDPI + hev-socks5-tunnel) covering TCP + Voice UDP
  * - [BypassMode.SOCKS]: opt-in in-process [ByeDpiProxy] on 127.0.0.1:1080 via [ClientProxy] (TCP only)
+ * - [BypassMode.DOH_ONLY]: [WouldDohDns] only — direct connections
  * - [BypassMode.OFF]: direct system networking
  */
 object WouldNetworkController {
     enum class BypassMode(val id: String, val label: String) {
-        DOH_ONLY("doh_only", "Прямое соединение + DoH (1.1.1.1 / 8.8.8.8, без локалки)"),
-        VPN("vpn", "Встроенный обход (VPN для чатов и звонков)"),
+        TLS_SPLIT("tls_split", "TLS-Split прокси + DoH (как на ПК, без VPN — рекомендуется)"),
+        VPN("vpn", "Встроенный ByeDPI VPN (чаты + медиа + голос UDP)"),
         SOCKS("socks", "Локальный прокси ByeDPI (127.0.0.1:1080, только чат/медиа)"),
+        DOH_ONLY("doh_only", "Только DoH (прямое соединение, без TLS-фрагментации)"),
         OFF("off", "Отключён"),
     }
+
+    data class ProbeResult(
+        val label: String,
+        val host: String,
+        val ok: Boolean,
+        val statusCode: Int? = null,
+        val latencyMs: Long = 0L,
+        val error: String? = null,
+    )
 
     private const val PREFS = "would_network"
     private const val KEY_MODE = "bypass_mode"
     private const val KEY_DOH = "doh_enabled"
     private const val KEY_STRATEGY = "byedpi_strategy_id"
     private const val KEY_CUSTOM_ARGS = "byedpi_custom_args"
+    private const val KEY_SPLIT_MODE = "tls_split_mode"
 
     @Volatile
     private var appContext: Context? = null
     @Volatile
     private var prefs: SharedPreferences? = null
 
+    private val tlsSplitProxy = WouldTlsSplitProxy()
     private val localSocksProxy = ByeDpiProxy()
     private val promptAttempted = AtomicBoolean(false)
 
@@ -45,13 +58,14 @@ object WouldNetworkController {
         appContext = ctx
         prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         WouldDohDns.init(ctx)
+        tlsSplitProxy.splitMode = getTlsSplitMode()
 
         when (getBypassMode()) {
+            BypassMode.TLS_SPLIT -> startTlsSplitAsync()
             BypassMode.VPN -> {
                 if (VpnService.prepare(ctx) == null) {
                     runCatching { WouldVpnService.ensureStarted(ctx) }
                 }
-                // Do NOT auto-start local 127.0.0.1 SOCKS fallback: keep direct + DoH working.
             }
             BypassMode.SOCKS -> startSocksFallback()
             BypassMode.DOH_ONLY, BypassMode.OFF -> Unit
@@ -72,18 +86,25 @@ object WouldNetworkController {
 
     fun onVpnPermissionGranted(context: Context) {
         stopSocksFallback()
+        stopTlsSplit()
         runCatching { WouldVpnService.ensureStarted(context) }
     }
 
     fun getBypassMode(): BypassMode {
-        val raw = prefs?.getString(KEY_MODE, BypassMode.DOH_ONLY.id)
-        return BypassMode.entries.firstOrNull { it.id == raw } ?: BypassMode.DOH_ONLY
+        val raw = prefs?.getString(KEY_MODE, BypassMode.TLS_SPLIT.id)
+        return BypassMode.entries.firstOrNull { it.id == raw } ?: BypassMode.TLS_SPLIT
     }
 
     fun setBypassMode(context: Context, mode: BypassMode) {
         prefs?.edit()?.putString(KEY_MODE, mode.id)?.apply()
         when (mode) {
+            BypassMode.TLS_SPLIT -> {
+                if (WouldVpnService.isRunning) WouldVpnService.stopService(context)
+                stopSocksFallback()
+                startTlsSplitAsync()
+            }
             BypassMode.VPN -> {
+                stopTlsSplit()
                 stopSocksFallback()
                 if (VpnService.prepare(context) == null) {
                     WouldVpnService.ensureStarted(context)
@@ -96,14 +117,31 @@ object WouldNetworkController {
             }
             BypassMode.SOCKS -> {
                 if (WouldVpnService.isRunning) WouldVpnService.stopService(context)
+                stopTlsSplit()
                 startSocksFallback()
             }
             BypassMode.DOH_ONLY, BypassMode.OFF -> {
                 if (WouldVpnService.isRunning) WouldVpnService.stopService(context)
+                stopTlsSplit()
                 stopSocksFallback()
             }
         }
     }
+
+    fun getTlsSplitMode(): WouldTlsSplitProxy.SplitMode {
+        val raw = prefs?.getString(KEY_SPLIT_MODE, WouldTlsSplitProxy.SplitMode.SNI_RECORD.id)
+        return WouldTlsSplitProxy.SplitMode.entries.firstOrNull { it.id == raw }
+            ?: WouldTlsSplitProxy.SplitMode.SNI_RECORD
+    }
+
+    fun setTlsSplitMode(mode: WouldTlsSplitProxy.SplitMode) {
+        prefs?.edit()?.putString(KEY_SPLIT_MODE, mode.id)?.apply()
+        tlsSplitProxy.splitMode = mode
+    }
+
+    fun isTlsSplitActive(): Boolean = tlsSplitProxy.isRunning()
+
+    fun tlsSplitPort(): Int = tlsSplitProxy.port
 
     fun isDohEnabled(): Boolean = prefs?.getBoolean(KEY_DOH, true) ?: true
 
@@ -137,8 +175,13 @@ object WouldNetworkController {
 
     fun restartBypass(context: Context) {
         when (getBypassMode()) {
+            BypassMode.TLS_SPLIT -> {
+                stopTlsSplit()
+                startTlsSplitAsync()
+            }
             BypassMode.VPN -> {
                 stopSocksFallback()
+                stopTlsSplit()
                 if (VpnService.prepare(context) == null) {
                     if (WouldVpnService.isRunning || WouldVpnService.isStarting) {
                         runCatching { WouldVpnService.restartService(context) }
@@ -149,6 +192,7 @@ object WouldNetworkController {
             }
             BypassMode.SOCKS -> {
                 if (WouldVpnService.isRunning) WouldVpnService.stopService(context)
+                stopTlsSplit()
                 stopSocksFallback()
                 startSocksFallback()
             }
@@ -162,18 +206,99 @@ object WouldNetworkController {
 
     fun isSocksFallbackActive(): Boolean = localSocksProxy.isRunning()
 
-    fun lastVpnError(): String? = WouldVpnService.lastError
+    fun lastVpnError(): String? = WouldVpnService.lastError ?: tlsSplitProxy.lastError
 
     /**
      * Used by [ClientProxy] when no manual proxy is configured:
-     * only routes through local ByeDPI SOCKS5 when the user explicitly selected [BypassMode.SOCKS]
-     * and the proxy socket is actually running. Otherwise always returns `null` (no 127.0.0.1 error).
+     * - [BypassMode.TLS_SPLIT]: routes through pure-userspace [WouldTlsSplitProxy] (only if actually bound)
+     * - [BypassMode.SOCKS]: routes through local ByeDPI SOCKS5 (only if actually running)
+     * - Otherwise returns `null` (direct / VPN TUN).
      */
     fun fallbackProxyOrNull(): ClientProxy.Config? {
-        if (getBypassMode() != BypassMode.SOCKS) return null
         if (WouldVpnService.isRunning) return null
-        if (!localSocksProxy.isRunning()) return null
-        return ClientProxy.Config(ClientProxy.Type.SOCKS, "127.0.0.1", 1080)
+        return when (getBypassMode()) {
+            BypassMode.TLS_SPLIT -> {
+                val p = tlsSplitProxy.port
+                if (tlsSplitProxy.isRunning() && p in 1..ClientProxy.MAX_PORT) {
+                    ClientProxy.Config(ClientProxy.Type.HTTP, "127.0.0.1", p)
+                } else null
+            }
+            BypassMode.SOCKS -> {
+                if (localSocksProxy.isRunning()) {
+                    ClientProxy.Config(ClientProxy.Type.SOCKS, "127.0.0.1", 1080)
+                } else null
+            }
+            BypassMode.VPN, BypassMode.DOH_ONLY, BypassMode.OFF -> null
+        }
+    }
+
+    /**
+     * Probes Discord API, Gateway, and CDN through the active bypass (mirrors desktop `prober.mjs`).
+     * Must be called from a background thread.
+     */
+    fun probeDiscord(): List<ProbeResult> {
+        val targets = listOf(
+            Triple("Discord API", "discord.com", "https://discord.com/api/v10/gateway"),
+            Triple("Gateway (Чат)", "gateway.discord.gg", "https://gateway.discord.gg/?v=10&encoding=json"),
+            Triple("CDN (Картинки)", "cdn.discordapp.com", "https://cdn.discordapp.com/embed/avatars/0.png"),
+        )
+        val proxyCfg = fallbackProxyOrNull()
+        val javaProxy = if (proxyCfg != null) {
+            java.net.Proxy(
+                proxyCfg.type.javaType,
+                java.net.InetSocketAddress.createUnresolved(proxyCfg.host, proxyCfg.port),
+            )
+        } else {
+            java.net.Proxy.NO_PROXY
+        }
+        val client = okhttp3.OkHttpClient.Builder()
+            .proxy(javaProxy)
+            .dns(WouldDohDns)
+            .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+            .followRedirects(false)
+            .build()
+
+        return targets.map { (label, host, url) ->
+            val start = System.currentTimeMillis()
+            runCatching {
+                val req = okhttp3.Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "WouldDiscord/1.0")
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    val code = resp.code
+                    ProbeResult(
+                        label = label,
+                        host = host,
+                        ok = code in 100..499,
+                        statusCode = code,
+                        latencyMs = System.currentTimeMillis() - start,
+                    )
+                }
+            }.getOrElse { err ->
+                ProbeResult(
+                    label = label,
+                    host = host,
+                    ok = false,
+                    latencyMs = System.currentTimeMillis() - start,
+                    error = err.message ?: err.javaClass.simpleName,
+                )
+            }
+        }
+    }
+
+    private fun startTlsSplitAsync() {
+        Thread({
+            runCatching { tlsSplitProxy.start() }
+        }, "WouldTlsSplitStart").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun stopTlsSplit() {
+        runCatching { tlsSplitProxy.stop() }
     }
 
     private fun startSocksFallback() {

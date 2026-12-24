@@ -36,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +46,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Shared Material 3 Expressive bypass control panel used on BOTH:
@@ -58,22 +62,29 @@ fun WouldBypassMenuCard(
     outerPaddingVerticalDp: Int = 0,
 ) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val prefsState by WouldPreferences.state.collectAsState()
 
     var mode by remember { mutableStateOf(WouldNetworkController.getBypassMode()) }
+    var splitMode by remember { mutableStateOf(WouldNetworkController.getTlsSplitMode()) }
     var strategyId by remember { mutableStateOf(WouldNetworkController.getStrategyId()) }
     var customArgsDraft by remember { mutableStateOf(WouldNetworkController.getCustomArgs()) }
     var dohEnabled by remember { mutableStateOf(WouldNetworkController.isDohEnabled()) }
+    var tlsSplitActive by remember { mutableStateOf(WouldNetworkController.isTlsSplitActive()) }
     var vpnActive by remember { mutableStateOf(WouldNetworkController.isVpnActive()) }
     var vpnStarting by remember { mutableStateOf(WouldNetworkController.isVpnStarting()) }
     var socksActive by remember { mutableStateOf(WouldNetworkController.isSocksFallbackActive()) }
     var vpnError by remember { mutableStateOf(WouldNetworkController.lastVpnError()) }
+    var probing by remember { mutableStateOf(false) }
+    var probeResults by remember { mutableStateOf<List<WouldNetworkController.ProbeResult>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         while (true) {
             mode = WouldNetworkController.getBypassMode()
+            splitMode = WouldNetworkController.getTlsSplitMode()
             strategyId = WouldNetworkController.getStrategyId()
             dohEnabled = WouldNetworkController.isDohEnabled()
+            tlsSplitActive = WouldNetworkController.isTlsSplitActive()
             vpnActive = WouldNetworkController.isVpnActive()
             vpnStarting = WouldNetworkController.isVpnStarting()
             socksActive = WouldNetworkController.isSocksFallbackActive()
@@ -82,13 +93,15 @@ fun WouldBypassMenuCard(
         }
     }
 
+    val anyActive = tlsSplitActive || vpnActive || socksActive
+
     WouldExpressiveTheme(accentInt = prefsState.accentColor) {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = WouldColors.SurfaceContainer,
             border = BorderStroke(
                 1.dp,
-                if (vpnActive || socksActive) Color(0xFF3BA55C).copy(alpha = 0.65f)
+                if (anyActive) Color(0xFF3BA55C).copy(alpha = 0.65f)
                 else WouldColors.RedPrimary.copy(alpha = 0.55f),
             ),
             modifier = Modifier
@@ -105,7 +118,7 @@ fun WouldBypassMenuCard(
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(
-                                if (vpnActive || socksActive) Color(0xFF3BA55C).copy(alpha = 0.22f)
+                                if (anyActive) Color(0xFF3BA55C).copy(alpha = 0.22f)
                                 else WouldColors.RedPrimary.copy(alpha = 0.2f),
                             ),
                         contentAlignment = Alignment.Center,
@@ -113,7 +126,7 @@ fun WouldBypassMenuCard(
                         Icon(
                             imageVector = Icons.Rounded.Shield,
                             contentDescription = null,
-                            tint = if (vpnActive || socksActive) Color(0xFF57F287) else WouldColors.RedPrimary,
+                            tint = if (anyActive) Color(0xFF57F287) else WouldColors.RedPrimary,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -128,57 +141,84 @@ fun WouldBypassMenuCard(
                         val activeStrategy = WouldBypassStrategies.byId(strategyId)
                         Text(
                             text = when {
+                                tlsSplitActive && mode == WouldNetworkController.BypassMode.TLS_SPLIT ->
+                                    "TLS-Split активен (как на ПК, без VPN) · ${splitMode.label}"
                                 vpnActive -> "VPN активен · ${activeStrategy.title}"
                                 vpnStarting -> "Запуск ByeDPI VPN..."
                                 socksActive -> "SOCKS5 127.0.0.1:1080 · ${activeStrategy.title}"
-                                dohEnabled && mode == WouldNetworkController.BypassMode.DOH_ONLY -> "DoH активен (без TLS/SNI обхода)"
+                                dohEnabled && mode == WouldNetworkController.BypassMode.DOH_ONLY -> "DoH активен (без TLS-фрагментации)"
                                 else -> "Отключён"
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (vpnActive || socksActive) Color(0xFF57F287) else WouldColors.TextMuted,
+                            color = if (anyActive) Color(0xFF57F287) else WouldColors.TextMuted,
                         )
                     }
                 }
 
                 if (!vpnError.isNullOrBlank()) {
                     Text(
-                        text = "Ошибка VPN: $vpnError",
+                        text = "Ошибка: $vpnError",
                         style = MaterialTheme.typography.bodySmall,
                         color = WouldColors.RedPrimary,
                     )
                 }
 
-                // Quick VPN toggle button
+                // Live connectivity probe button (mirrors desktop prober.mjs)
                 Button(
                     onClick = {
-                        val next = if (vpnActive || vpnStarting) {
-                            WouldNetworkController.BypassMode.DOH_ONLY
-                        } else {
-                            WouldNetworkController.BypassMode.VPN
+                        if (probing) return@Button
+                        probing = true
+                        scope.launch {
+                            probeResults = withContext(Dispatchers.IO) {
+                                WouldNetworkController.probeDiscord()
+                            }
+                            probing = false
                         }
-                        mode = next
-                        WouldNetworkController.setBypassMode(ctx, next)
                     },
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (vpnActive || vpnStarting) WouldColors.SurfaceContainerHigh else WouldColors.RedPrimary,
+                        containerColor = WouldColors.RedPrimary,
                         contentColor = Color.White,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = when {
-                            vpnActive -> "Выключить ByeDPI VPN"
-                            vpnStarting -> "Остановить запуск VPN"
-                            else -> "Включить обход РФ (ByeDPI VPN)"
-                        },
+                        text = if (probing) "Проверка Discord..." else "Проверить соединение (API / Gateway / CDN)",
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
 
+                if (probeResults.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        probeResults.forEach { res ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(WouldColors.SurfaceContainerHigh)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = if (res.ok) "● ${res.label}" else "● ${res.label}",
+                                    color = if (res.ok) Color(0xFF57F287) else WouldColors.RedPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = if (res.ok) "${res.statusCode} · ${res.latencyMs} мс" else (res.error ?: "Ошибка").take(36),
+                                    color = WouldColors.TextMuted,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 HorizontalDivider(color = WouldColors.OutlineSubtle)
                 Text(
-                    text = "Режим работы",
+                    text = "Режим обхода",
                     style = MaterialTheme.typography.labelLarge,
                     color = WouldColors.TextPrimary,
                     fontWeight = FontWeight.Bold,
@@ -218,6 +258,54 @@ fun WouldBypassMenuCard(
                                     tint = WouldColors.RedPrimary,
                                     modifier = Modifier.size(18.dp),
                                 )
+                            }
+                        }
+                    }
+                }
+
+                if (mode == WouldNetworkController.BypassMode.TLS_SPLIT) {
+                    HorizontalDivider(color = WouldColors.OutlineSubtle)
+                    Text(
+                        text = "Метод TLS-Split (чистый userspace, как на ПК)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = WouldColors.TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    WouldTlsSplitProxy.SplitMode.entries.forEach { sm ->
+                        val selected = sm == splitMode
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (selected) WouldColors.RedPrimary.copy(alpha = 0.2f) else WouldColors.SurfaceContainerHigh,
+                            border = BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) WouldColors.RedPrimary else WouldColors.OutlineSubtle,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    splitMode = sm
+                                    WouldNetworkController.setTlsSplitMode(sm)
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = sm.label,
+                                    color = WouldColors.TextPrimary,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = WouldColors.RedPrimary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                         }
                     }

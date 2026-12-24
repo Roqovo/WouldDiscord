@@ -204,7 +204,8 @@ public final class WouldVpnService extends VpnService {
                 .addRoute("0.0.0.0", 0)
                 .addDnsServer("1.1.1.1")
                 .addDnsServer("8.8.8.8")
-                .setMtu(8500);
+                .addDnsServer("94.140.14.14")
+                .setMtu(1500);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 builder.setMetered(false);
             }
@@ -233,7 +234,7 @@ public final class WouldVpnService extends VpnService {
             String yaml = "misc:\n" +
                 "  task-stack-size: 81920\n" +
                 "socks5:\n" +
-                "  mtu: 8500\n" +
+                "  mtu: 1500\n" +
                 "  address: 127.0.0.1\n" +
                 "  port: 1080\n" +
                 "  udp: udp\n";
